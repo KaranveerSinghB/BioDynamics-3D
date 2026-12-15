@@ -1,0 +1,2279 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BioDyna-3D v2 (Research Edition) — Computational Biophysics Workbench</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 via cdnjs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0b0f17',
+            panel: '#111827',
+            card: '#161e2e',
+            borderc: '#1f2937',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #0b0f17;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #0b0f17; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #1f2937;
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #22d3ee;
+      cursor: pointer;
+      border: 2px solid #0b0f17;
+      box-shadow: 0 0 8px rgba(34, 211, 238, 0.55);
+    }
+    .glass {
+      background: rgba(17, 24, 39, 0.86);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(55, 65, 81, 0.65);
+    }
+    .tab-btn.active {
+      background: rgba(34, 211, 238, 0.14);
+      color: #22d3ee;
+      border-color: rgba(34, 211, 238, 0.45);
+    }
+    .atom-label {
+      position: absolute;
+      pointer-events: none;
+      transform: translate(-50%, -125%);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(11, 15, 23, 0.85);
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      color: #e0f2fe;
+      white-space: nowrap;
+      z-index: 15;
+    }
+    .atom-label.ligand { border-color: rgba(16, 185, 129, 0.7); color: #a7f3d0; }
+    .atom-label.mutated { border-color: rgba(245, 158, 11, 0.85); color: #fde68a; background: rgba(69, 26, 3, 0.88); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-obsidian text-slate-200 selection:bg-cyan-500/30">
+
+  <!-- TOP HEADER BAR -->
+  <header class="w-full border-b border-borderc bg-panel/95 backdrop-blur-md px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 z-30">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 via-sky-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+        <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><circle cx="5" cy="5" r="2"/>
+          <path d="M14.2 9.8L17.5 6.5M9.8 14.2L6.5 17.5M14.2 14.2L17.5 17.5M9.8 9.8L6.5 6.5"/>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">BioDyna-3D <span class="text-cyan-400">v2</span></h1>
+          <span class="hidden sm:inline-block text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Research Edition</span>
+        </div>
+        <p class="text-[10.5px] text-slate-400 hidden md:block">Molecular Dynamics, MM/GBSA Mutagenesis, Steered MD / Jarzynski PMF &amp; StatMech Suite</p>
+      </div>
+    </div>
+
+    <!-- Primary Controls & Exports -->
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button id="btn-play" class="px-3 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-semibold text-xs flex items-center gap-1.5 transition shadow-md shadow-cyan-500/20">
+        <span id="play-icon">❚❚</span> <span id="play-text">Pause</span>
+      </button>
+      <button id="btn-step" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">Step</button>
+      <button id="btn-minimize" class="px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 text-xs font-medium transition">Minimize E</button>
+      <button id="btn-reset" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">Reset</button>
+
+      <div class="h-5 w-px bg-slate-700 mx-0.5 hidden sm:block"></div>
+
+      <button id="btn-export-csv" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 text-xs font-mono transition" title="Export CSV Telemetry">CSV</button>
+      <button id="btn-export-xyz" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 text-xs font-mono transition" title="Export VMD/PyMOL .XYZ Trajectory">XYZ</button>
+      <button id="btn-export-tex" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-mono transition" title="Export Publication LaTeX Report">LaTeX</button>
+    </div>
+  </header>
+
+  <!-- 3-COLUMN WORKSPACE -->
+  <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- LEFT COLUMN: CONTROL SIDEBAR -->
+    <aside class="w-full lg:w-72 xl:w-80 bg-panel border-b lg:border-b-0 lg:border-r border-borderc overflow-y-auto p-3 space-y-3 shrink-0 max-h-[42vh] lg:max-h-[calc(100vh-52px)]">
+
+      <!-- 1. Biological System & Presets -->
+      <details open class="bg-card rounded-xl border border-borderc p-2.5">
+        <summary class="cursor-pointer text-xs font-semibold uppercase tracking-wider text-cyan-400 flex items-center justify-between select-none">
+          <span>1. Biological System</span>
+          <span id="atom-count-badge" class="text-[10px] font-mono text-slate-400">0 atoms</span>
+        </summary>
+        <div class="mt-2.5 space-y-2.5">
+          <select id="preset-select" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-400">
+            <option value="docking">1. HIV-1 Protease (1HSG) + Indinavir</option>
+            <option value="helix">2. Alpha-Helix Folding (20-Res Backbone)</option>
+            <option value="pdb">3. Custom PDB Loader (RCSB / Local)</option>
+          </select>
+
+          <!-- Docking Actions -->
+          <div id="mode-docking-actions" class="space-y-2">
+            <button id="btn-undock" class="w-full py-1.5 px-3 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition">
+              ⚡ Perturb / Undock Ligand (MK1)
+            </button>
+            <!-- In-Silico Mutagenesis Selector -->
+            <div class="pt-1 border-t border-slate-800 space-y-1.5">
+              <label class="block text-[10px] uppercase tracking-wider text-rose-400 font-semibold">In-Silico Mutagenesis (Active Site)</label>
+              <select id="mutation-select" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-rose-400">
+                <option value="WT">Wild-Type (WT) — Native 1HSG</option>
+                <option value="D25N">D25N — Catalytic Dyad Neutralized</option>
+                <option value="V82A">V82A — Reduced Hydrophobic Pocket</option>
+                <option value="I84V">I84V — Steric / vdW Reduction</option>
+                <option value="D30N">D30N — Electrostatic Pocket Shift</option>
+                <option value="V82A+I84V">V82A + I84V — Drug-Resistant Double Mutant</option>
+              </select>
+              <button id="btn-record-mut" class="w-full py-1 px-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-medium transition">
+                + Record ΔΔG Snapshot to Table
+              </button>
+            </div>
+          </div>
+
+          <!-- Helix Actions -->
+          <div id="mode-helix-actions" class="hidden space-y-2">
+            <button id="btn-unfold" class="w-full py-1.5 px-3 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition">
+              〰️ Unfold / Extend Polypeptide Chain
+            </button>
+            <p class="text-[10.5px] text-slate-400 leading-snug">
+              20-residue N-CA-C-O backbone (80 atoms) with i→i+4 H-bond potential &amp; live Ramachandran φ/ψ tracking.
+            </p>
+          </div>
+
+          <!-- Custom PDB Actions -->
+          <div id="mode-pdb-actions" class="hidden space-y-2">
+            <div class="flex gap-1.5">
+              <input id="rcsb-id" type="text" maxlength="4" value="1L2Y" placeholder="PDB ID" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono uppercase text-white focus:outline-none focus:border-cyan-400" />
+              <button id="btn-fetch-pdb" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition">Fetch</button>
+            </div>
+            <div class="flex flex-wrap gap-1 text-[10px]">
+              <button class="quick-pdb px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono" data-id="1L2Y">1L2Y (Trp-cage)</button>
+              <button class="quick-pdb px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono" data-id="1CRN">1CRN (Crambin)</button>
+              <button class="quick-pdb px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono" data-id="1UBQ">1UBQ (Ubiquitin)</button>
+            </div>
+            <label class="block w-full text-center py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-dashed border-slate-600 text-[11px] text-slate-300 cursor-pointer transition">
+              Upload Local .PDB File
+              <input id="pdb-file-input" type="file" accept=".pdb,.ent,.txt" class="hidden" />
+            </label>
+            <p id="pdb-status" class="text-[10.5px] text-slate-400 leading-snug">Ready to fetch from RCSB API or parse local .pdb.</p>
+          </div>
+        </div>
+      </details>
+
+      <!-- 2. Force Field, Integrator & Environment -->
+      <details open class="bg-card rounded-xl border border-borderc p-2.5">
+        <summary class="cursor-pointer text-xs font-semibold uppercase tracking-wider text-cyan-400 select-none">
+          2. Physics &amp; Environment
+        </summary>
+        <div class="mt-2.5 space-y-2.5">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">Integrator</label>
+              <select id="integrator-select" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+                <option value="verlet">Velocity Verlet</option>
+                <option value="rk4">RK4 (4th Order)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">Ensemble</label>
+              <select id="ensemble-select" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+                <option value="NVT">NVT (Langevin)</option>
+                <option value="NVE">NVE (Microcanonical)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] mb-0.5">
+              <span class="text-slate-300">Temperature (T)</span>
+              <span id="val-temp" class="font-mono text-cyan-300">300 K</span>
+            </div>
+            <input id="slider-temp" type="range" min="50" max="900" step="10" value="300" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] mb-0.5">
+              <span class="text-slate-300">Physiological pH</span>
+              <span id="val-ph" class="font-mono text-cyan-300">7.4</span>
+            </div>
+            <input id="slider-ph" type="range" min="2.0" max="12.0" step="0.1" value="7.4" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] mb-0.5">
+              <span class="text-slate-300">Ionic Strength [NaCl]</span>
+              <span id="val-ionic" class="font-mono text-cyan-300">150 mM</span>
+            </div>
+            <input id="slider-ionic" type="range" min="0" max="500" step="10" value="150" class="w-full" />
+            <div class="text-[9.5px] font-mono text-slate-500 flex justify-between">
+              <span>κ: <span id="val-kappa">0.127</span> Å⁻¹</span>
+              <span>λ_D: <span id="val-debye">7.8</span> Å</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] mb-0.5">
+              <span class="text-slate-300">Timestep (Δt)</span>
+              <span id="val-dt" class="font-mono text-cyan-300">1.5 fs</span>
+            </div>
+            <input id="slider-dt" type="range" min="0.5" max="3.5" step="0.1" value="1.5" class="w-full" />
+          </div>
+        </div>
+      </details>
+
+      <!-- 3. 3D Visualization -->
+      <details open class="bg-card rounded-xl border border-borderc p-2.5">
+        <summary class="cursor-pointer text-xs font-semibold uppercase tracking-wider text-cyan-400 select-none">
+          3. 3D Visualization
+        </summary>
+        <div class="mt-2.5 space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">Coloring</label>
+              <select id="color-mode" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+                <option value="cpk">CPK Elements</option>
+                <option value="charge">Partial Charge</option>
+                <option value="chain">Chain / Ligand</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">Style</label>
+              <select id="rep-mode" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+                <option value="ballstick">Ball &amp; Stick</option>
+                <option value="spacefill">Space-Fill (VdW)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="space-y-1 text-xs pt-1">
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-slate-300">H-Bonds &amp; Salt Bridges</span>
+              <input id="toggle-hbonds" type="checkbox" checked class="accent-cyan-400 w-3.5 h-3.5" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-slate-300">3D Electrostatic Field Vectors</span>
+              <input id="toggle-efield" type="checkbox" class="accent-cyan-400 w-3.5 h-3.5" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-slate-300">Key Residue Labels</span>
+              <input id="toggle-labels" type="checkbox" checked class="accent-cyan-400 w-3.5 h-3.5" />
+            </label>
+          </div>
+        </div>
+      </details>
+    </aside>
+
+    <!-- CENTER COLUMN: 3D VIEWPORT -->
+    <main id="viewport-container" class="relative flex-1 min-h-[380px] lg:min-h-[520px] bg-[#070a12] overflow-hidden">
+      <canvas id="webgl-canvas" class="w-full h-full block"></canvas>
+
+      <!-- Projected 2D Labels -->
+      <div id="labels-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+      <!-- Atom Selection Tooltip -->
+      <div id="atom-tooltip" class="hidden absolute pointer-events-none glass rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-slate-100 shadow-xl z-30"></div>
+
+      <!-- Top-Left HUD Overlay -->
+      <div class="absolute top-3 left-3 pointer-events-none flex flex-col gap-1.5 z-20">
+        <div class="glass rounded-lg px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono">
+          <span id="hud-preset" class="text-cyan-300 font-semibold">HIV-1 Protease 1HSG (WT)</span>
+          <span class="text-slate-600">|</span>
+          <span id="hud-fps" class="text-emerald-400">60 FPS</span>
+        </div>
+        <div class="glass rounded-lg px-2.5 py-1 grid grid-cols-4 gap-2.5 text-[10.5px] font-mono">
+          <div><div class="text-[8.5px] text-slate-400 uppercase">Step</div><div id="hud-step">0</div></div>
+          <div><div class="text-[8.5px] text-slate-400 uppercase">Time</div><div id="hud-time">0.00 ps</div></div>
+          <div><div class="text-[8.5px] text-slate-400 uppercase">Temp</div><div id="hud-temp" class="text-amber-300">300 K</div></div>
+          <div><div class="text-[8.5px] text-slate-400 uppercase">Q(t)</div><div id="hud-q" class="text-emerald-300">1.00</div></div>
+        </div>
+      </div>
+
+      <!-- Bottom-Left Hint -->
+      <div class="absolute bottom-3 left-3 pointer-events-none glass rounded-md px-2.5 py-1 text-[10px] text-slate-400 font-mono z-20">
+        Drag: Rotate • Right/Shift-Drag: Pan • Scroll: Zoom • Click Atom: Inspect
+      </div>
+    </main>
+
+    <!-- RIGHT COLUMN: TABBED ANALYTICS & DIAGNOSTICS PANEL -->
+    <section class="w-full lg:w-96 xl:w-[420px] bg-panel border-t lg:border-t-0 lg:border-l border-borderc flex flex-col shrink-0 lg:max-h-[calc(100vh-52px)]">
+
+      <!-- Tab Bar -->
+      <div class="flex items-center gap-1 p-2 border-b border-borderc bg-obsidian/60 overflow-x-auto shrink-0">
+        <button class="tab-btn active px-2.5 py-1 rounded-md border border-transparent text-[11px] font-semibold text-slate-300 hover:text-white transition whitespace-nowrap" data-tab="telemetry">Telemetry</button>
+        <button class="tab-btn px-2.5 py-1 rounded-md border border-transparent text-[11px] font-semibold text-slate-300 hover:text-white transition whitespace-nowrap" data-tab="structural">Structural</button>
+        <button class="tab-btn px-2.5 py-1 rounded-md border border-transparent text-[11px] font-semibold text-slate-300 hover:text-white transition whitespace-nowrap" data-tab="freeenergy">Free Energy &amp; SMD</button>
+        <button class="tab-btn px-2.5 py-1 rounded-md border border-transparent text-[11px] font-semibold text-slate-300 hover:text-white transition whitespace-nowrap" data-tab="statmech">StatMech</button>
+        <button class="tab-btn px-2.5 py-1 rounded-md border border-transparent text-[11px] font-semibold text-slate-300 hover:text-white transition whitespace-nowrap" data-tab="verify">Verify</button>
+      </div>
+
+      <!-- Tab Content Container -->
+      <div class="flex-1 overflow-y-auto p-3 space-y-3">
+
+        <!-- TAB 1: TELEMETRY -->
+        <div id="tab-telemetry" class="tab-pane space-y-3">
+          <div class="grid grid-cols-2 gap-2 font-mono text-xs">
+            <div class="bg-card border border-borderc rounded-lg p-2">
+              <div class="text-[10px] text-slate-400">Total Energy (E_tot)</div>
+              <div id="stat-etot" class="text-emerald-400 font-semibold">0.00 kcal/mol</div>
+            </div>
+            <div class="bg-card border border-borderc rounded-lg p-2">
+              <div class="text-[10px] text-slate-400">Energy Drift |ΔE/E₀|</div>
+              <div id="stat-drift" class="text-cyan-300 font-semibold">0.00%</div>
+            </div>
+            <div class="bg-card border border-borderc rounded-lg p-2">
+              <div class="text-[10px] text-slate-400">Structural RMSD</div>
+              <div id="stat-rmsd" class="text-amber-300 font-semibold">0.00 Å</div>
+            </div>
+            <div class="bg-card border border-borderc rounded-lg p-2">
+              <div class="text-[10px] text-slate-400">MM/GBSA ΔG_bind</div>
+              <div id="stat-dgbind" class="text-rose-400 font-semibold">0.00 kcal/mol</div>
+            </div>
+          </div>
+
+          <div class="bg-card border border-borderc rounded-xl p-2.5 space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="font-semibold text-slate-200">Energy Conservation (kcal/mol)</span>
+              <span class="font-mono text-[10px] space-x-1.5">
+                <span class="text-cyan-400">●KE</span>
+                <span class="text-indigo-400">●PE</span>
+                <span class="text-emerald-400">●Tot</span>
+              </span>
+            </div>
+            <canvas id="chart-energy" class="w-full h-36 rounded bg-obsidian/80"></canvas>
+          </div>
+
+          <div class="bg-card border border-borderc rounded-xl p-2.5 space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="font-semibold text-slate-200">RMSD (Å) &amp; Native Contacts Q(t)</span>
+              <span class="font-mono text-[10px] space-x-1.5">
+                <span class="text-amber-400">●RMSD</span>
+                <span class="text-emerald-400">●Q(t)</span>
+              </span>
+            </div>
+            <canvas id="chart-rmsd" class="w-full h-32 rounded bg-obsidian/80"></canvas>
+          </div>
+        </div>
+
+        <!-- TAB 2: STRUCTURAL BIOLOGY ANALYTICS -->
+        <div id="tab-structural" class="tab-pane hidden space-y-3">
+          <div class="grid grid-cols-2 gap-2 font-mono text-xs">
+            <div class="bg-card border border-borderc rounded-lg p-2">
+              <div class="text-[10px] text-slate-400">H-Bonds / Salt Bridges</div>
+              <div id="struct-hbonds" class="text-cyan-300 font-semibold">0 (0%)</div>
+            </div>
+            <div class="bg-card border border-borderc rounded-lg p-2">
+              <div class="text-[10px] text-slate-400">Native Contacts Q(t)</div>
+              <div id="struct-q" class="text-emerald-400 font-semibold">1.000</div>
+            </div>
+          </div>
+
+          <div class="bg-card border border-borderc rounded-xl p-2.5 space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="font-semibold text-slate-200">Ramachandran Plot (φ vs ψ)</span>
+              <span class="font-mono text-[10px] text-slate-400">α-helix / β-sheet regions</span>
+            </div>
+            <canvas id="chart-rama" class="w-full h-44 rounded bg-obsidian/80"></canvas>
+          </div>
+
+          <div class="bg-card border border-borderc rounded-xl p-2.5 space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="font-semibold text-slate-200">Residue-Residue Contact Map (≤ 8 Å)</span>
+              <span class="font-mono text-[10px] text-cyan-400">Live Heatmap</span>
+            </div>
+            <canvas id="chart-contact" class="w-full h-40 rounded bg-obsidian/80"></canvas>
+          </div>
+
+          <div class="bg-card border border-borderc rounded-xl p-2.5 space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="font-semibold text-slate-200">Per-Residue RMSF (Å)</span>
+              <span class="font-mono text-[10px] text-amber-300">Flexibility Profile</span>
+            </div>
+            <canvas id="chart-rmsf" class="w-full h-28 rounded bg-obsidian/80"></canvas>
+          </div>
+        </div>
+
+        <!-- TAB 3: FREE ENERGY, MM/GBSA MUTAGENESIS & STEERED MD -->
+        <div id="tab-freeenergy" class="tab-pane hidden space-y-3">
+          <!-- MM/GBSA Energy Decomposition -->
+          <div class="bg-card border border-borderc rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-rose-400">MM/GBSA Binding Decomposition</span>
+              <span id="mmgbsa-mut-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">WT</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+              <div class="bg-obsidian/70 rounded p-1.5 flex justify-between"><span class="text-slate-400">ΔE_vdW:</span><span id="mm-vdw" class="text-slate-200">0.00</span></div>
+              <div class="bg-obsidian/70 rounded p-1.5 flex justify-between"><span class="text-slate-400">ΔE_elec:</span><span id="mm-elec" class="text-cyan-300">0.00</span></div>
+              <div class="bg-obsidian/70 rounded p-1.5 flex justify-between"><span class="text-slate-400">ΔG_polar:</span><span id="mm-polar" class="text-indigo-300">0.00</span></div>
+              <div class="bg-obsidian/70 rounded p-1.5 flex justify-between"><span class="text-slate-400">ΔG_nonpol:</span><span id="mm-nonpol" class="text-emerald-300">0.00</span></div>
+              <div class="bg-obsidian/90 border border-slate-700 rounded p-1.5 flex justify-between font-bold"><span class="text-slate-300">ΔG_bind:</span><span id="mm-total" class="text-rose-400">0.00</span></div>
+              <div class="bg-obsidian/90 border border-slate-700 rounded p-1.5 flex justify-between font-bold"><span class="text-slate-300">ΔΔG:</span><span id="mm-ddg" class="text-amber-300">0.00</span></div>
+            </div>
+            <!-- Saved Mutations Table -->
+            <div class="overflow-x-auto max-h-28 overflow-y-auto">
+              <table class="w-full text-[10.5px] font-mono text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-700 text-slate-400">
+                    <th class="py-1">Variant</th><th class="py-1">ΔG_bind</th><th class="py-1">ΔΔG (kcal/mol)</th>
+                  </tr>
+                </thead>
+                <tbody id="mut-table-body">
+                  <tr><td colspan="3" class="py-1.5 text-slate-500 text-center">Select a mutant or click Record Snapshot</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Steered MD & Jarzynski PMF -->
+          <div class="bg-card border border-borderc rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-cyan-400">Steered MD (SMD) &amp; Jarzynski PMF</span>
+              <span id="smd-status" class="text-[10px] font-mono text-slate-400">Idle</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <label class="text-[11px] text-slate-300">Trials (N):</label>
+              <select id="smd-trials" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-white">
+                <option value="1">1</option>
+                <option value="3" selected>3</option>
+                <option value="5">5</option>
+              </select>
+              <button id="btn-run-smd" class="flex-1 py-1.5 px-2.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition">
+                ▶ Run SMD Unbinding
+              </button>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10.5px] font-mono">
+                <span class="text-slate-300">Force vs. Extension (pN vs Å)</span>
+                <span id="smd-fmax" class="text-amber-300">F_max: -- pN</span>
+              </div>
+              <canvas id="chart-smd-force" class="w-full h-28 rounded bg-obsidian/80"></canvas>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10.5px] font-mono">
+                <span class="text-slate-300">Jarzynski PMF ΔG(r) (kcal/mol)</span>
+                <span id="smd-barrier" class="text-emerald-400">Barrier: -- kcal/mol</span>
+              </div>
+              <canvas id="chart-smd-pmf" class="w-full h-28 rounded bg-obsidian/80"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: STATISTICAL MECHANICS -->
+        <div id="tab-statmech" class="tab-pane hidden space-y-3">
+          <div class="bg-card border border-borderc rounded-xl p-2.5 space-y-1.5">
+            <div class="flex justify-between text-[11px]">
+              <span class="font-semibold text-slate-200">Maxwell-Boltzmann Speed Distribution</span>
+              <span class="font-mono text-[10px] text-cyan-400">Sim vs. Theory</span>
+            </div>
+            <canvas id="chart-mb" class="w-full h-40 rounded bg-obsidian/80"></canvas>
+            <p class="text-[10px] text-slate-400">Histogram of instantaneous atomic speeds (Å/ps) overlaid with analytical MB curve at target T.</p>
+          </div>
+
+          <div class="bg-card border border-borderc rounded-xl p-2.5 space-y-1.5">
+            <div class="flex justify-between text-[11px]">
+              <span class="font-semibold text-slate-200">Radial Distribution Function g(r)</span>
+              <span class="font-mono text-[10px] text-emerald-400">Pair Correlation</span>
+            </div>
+            <canvas id="chart-gr" class="w-full h-40 rounded bg-obsidian/80"></canvas>
+            <p class="text-[10px] text-slate-400">Normalized pair-distance distribution showing covalent (~1.5 Å) and VdW coordination shells (~3.5–4.5 Å).</p>
+          </div>
+        </div>
+
+        <!-- TAB 5: AUTOMATED PHYSICS VERIFICATION & BENCHMARK -->
+        <div id="tab-verify" class="tab-pane hidden space-y-3">
+          <div class="bg-card border border-borderc rounded-xl p-2.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-emerald-400">Automated Physics Verification Suite</span>
+            </div>
+            <button id="btn-run-verify" class="w-full py-2 px-3 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition">
+              ✓ Run Physics Verification Suite (4 Tests)
+            </button>
+            <div id="verify-results" class="space-y-1.5 text-[11px] font-mono">
+              <div class="text-slate-500 text-center py-2">Click above to validate forces, momentum, reversibility &amp; equipartition.</div>
+            </div>
+          </div>
+
+          <div class="bg-card border border-borderc rounded-xl p-2.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-cyan-400">Integrator Benchmark (Verlet vs. RK4)</span>
+            </div>
+            <button id="btn-run-bench" class="w-full py-2 px-3 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition">
+              ⚡ Benchmark Δt (Verlet vs. RK4)
+            </button>
+            <div id="bench-results" class="text-[10.5px] font-mono overflow-x-auto">
+              <div class="text-slate-500 text-center py-2">Compares NVE |ΔE/E₀| across Δt, Δt/2, and Δt/4.</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // 1. BIOPHYSICAL CONSTANTS & ELEMENT TABLE
+    // =========================================================================
+    const K_B = 0.001987204;        // kcal / (mol * K)
+    const K_E = 332.0637;           // kcal * A / (mol * e^2)
+    const EPSILON_R = 12.0;         // Effective active-site dielectric
+    const ACCEL_CONV = 4.184e-4;    // (kcal/mol) / (amu * A) -> A / fs^2
+    const KCAL_A_TO_PN = 69.477;    // 1 kcal/(mol*A) = 69.477 pN
+
+    const ELEMENTS = {
+      C: { mass: 12.011, radius: 1.70, color: 0x64748b, eps: 0.10, sigma: 3.40 },
+      N: { mass: 14.007, radius: 1.55, color: 0x3b82f6, eps: 0.17, sigma: 3.25 },
+      O: { mass: 15.999, radius: 1.52, color: 0xef4444, eps: 0.21, sigma: 2.96 },
+      S: { mass: 32.060, radius: 1.80, color: 0xeab308, eps: 0.25, sigma: 3.56 },
+      H: { mass: 1.008,  radius: 1.20, color: 0xf8fafc, eps: 0.02, sigma: 2.40 },
+      P: { mass: 30.974, radius: 1.80, color: 0xf97316, eps: 0.20, sigma: 3.74 },
+    };
+
+    // =========================================================================
+    // 2. GLOBAL SIMULATION STATE
+    // =========================================================================
+    const sim = {
+      preset: 'docking',
+      mutation: 'WT',
+      running: true,
+      integrator: 'verlet',
+      ensemble: 'NVT',
+      targetTemp: 300,
+      pH: 7.4,
+      ionicStrength: 150, // mM
+      dt: 1.5,            // fs
+      gamma: 0.012,       // Langevin friction (fs^-1)
+
+      colorMode: 'cpk',
+      repMode: 'ballstick',
+      showHBonds: true,
+      showEField: false,
+      showLabels: true,
+
+      step: 0,
+      timePs: 0,
+      e0: null,
+      wtDgBind: null,
+
+      atoms: [],
+      bonds: [],
+      hbondPairs: [],
+      nativeContacts: [],
+      activeInteractions: [],
+      hbondOccSamples: 0,
+      hbondOccHits: 0,
+
+      telemetry: [],
+      xyzFrames: [],
+      maxHistory: 200,
+      maxXyzFrames: 80,
+
+      mmgbsa: { vdw: 0, elec: 0, polar: 0, nonpol: 0, total: 0, ddg: 0 },
+      mutTable: [],
+      smdData: null,
+      verifyResults: null,
+      benchResults: null,
+    };
+
+    // =========================================================================
+    // 3. TOAST NOTIFICATIONS
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'bg-slate-900/95 border-cyan-500/50 text-cyan-200',
+        success: 'bg-slate-900/95 border-emerald-500/50 text-emerald-200',
+        warn: 'bg-slate-900/95 border-amber-500/50 text-amber-200',
+        error: 'bg-slate-900/95 border-rose-500/50 text-rose-200',
+      };
+      el.className = `pointer-events-auto px-3 py-2 rounded-lg border text-xs font-medium shadow-xl transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    // =========================================================================
+    // 4. ATOM FACTORY & pH PROTONATION MODEL
+    // =========================================================================
+    function makeAtom(id, el, res, resIdx, atomName, chain, x, y, z, opts = {}) {
+      const info = ELEMENTS[el] || ELEMENTS.C;
+      return {
+        id, el, res, resIdx, atomName, chain,
+        isLigand: !!opts.isLigand,
+        isMutated: !!opts.isMutated,
+        label: opts.label || '',
+        pKaType: opts.pKaType || null, // 'asp' | 'glu' | 'his' | 'lys' | 'arg' | 'amine'
+        baseQ: opts.q ?? 0,
+        q: opts.q ?? 0,
+        mass: info.mass,
+        radius: opts.radius ?? info.radius,
+        eps: opts.eps ?? info.eps,
+        sigma: opts.sigma ?? info.sigma,
+        x, y, z,
+        vx: 0, vy: 0, vz: 0,
+        fx: 0, fy: 0, fz: 0,
+        rx: x, ry: y, rz: z,
+        tetherK: opts.tetherK ?? 0,
+        sumSqDisp: 0,
+        rmsfCount: 0,
+      };
+    }
+
+    function updateProtonationStates() {
+      const pH = sim.pH;
+      const fracDeprot = (pKa) => 1.0 / (1.0 + Math.pow(10, pKa - pH));
+      const fracProt = (pKa) => 1.0 / (1.0 + Math.pow(10, pH - pKa));
+
+      for (const a of sim.atoms) {
+        if (a.pKaType === 'asp') a.q = -0.5 * fracDeprot(4.2);
+        else if (a.pKaType === 'glu') a.q = -0.5 * fracDeprot(4.5);
+        else if (a.pKaType === 'his') a.q = +0.5 * fracProt(6.5);
+        else if (a.pKaType === 'lys') a.q = +0.7 * fracProt(10.5);
+        else if (a.pKaType === 'arg') a.q = +0.65 * fracProt(12.0);
+        else if (a.pKaType === 'amine') a.q = +0.85 * fracProt(7.4);
+        else a.q = a.baseQ;
+      }
+    }
+
+    // =========================================================================
+    // 5. PRESET GENERATORS
+    // =========================================================================
+    function buildDockingPreset(mutation = 'WT') {
+      const atoms = [];
+      const bonds = [];
+      let id = 0;
+      const add = (el, res, rIdx, name, ch, x, y, z, opts = {}) => {
+        const a = makeAtom(id++, el, res, rIdx, name, ch, x, y, z, opts);
+        atoms.push(a);
+        return a.id;
+      };
+      const bond = (i, j, k = 180) => {
+        const a = atoms[i], b = atoms[j];
+        bonds.push({ i, j, r0: Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), k });
+      };
+
+      const isD25N = mutation === 'D25N';
+      const isV82A = mutation === 'V82A' || mutation === 'V82A+I84V';
+      const isI84V = mutation === 'I84V' || mutation === 'V82A+I84V';
+      const isD30N = mutation === 'D30N';
+
+      // --- Catalytic Dyad: ASP25A / ASP25B ---
+      const a25cb = add('C', isD25N ? 'ASN25A' : 'ASP25A', 1, 'CB', 'A', -2.4, -3.2, -0.5, { tetherK: 3.5, isMutated: isD25N });
+      const a25cg = add('C', isD25N ? 'ASN25A' : 'ASP25A', 1, 'CG', 'A', -1.8, -2.1, -0.2, { tetherK: 1.5, q: isD25N ? 0.15 : 0.35, label: isD25N ? 'ASN25A (Mut)' : 'ASP25A', isMutated: isD25N });
+      const a25o1 = add('O', isD25N ? 'ASN25A' : 'ASP25A', 1, 'OD1', 'A', -1.2, -1.6, -1.1, { tetherK: 0.8, pKaType: isD25N ? null : 'asp', q: isD25N ? -0.20 : -0.5, isMutated: isD25N });
+      const a25o2 = add(isD25N ? 'N' : 'O', isD25N ? 'ASN25A' : 'ASP25A', 1, 'OD2', 'A', -1.8, -1.7, 1.0, { tetherK: 0.8, pKaType: isD25N ? null : 'asp', q: isD25N ? 0.05 : -0.5, isMutated: isD25N });
+      bond(a25cb, a25cg); bond(a25cg, a25o1); bond(a25cg, a25o2);
+
+      const b25cb = add('C', isD25N ? 'ASN25B' : 'ASP25B', 2, 'CB', 'B', 2.4, -3.2, 0.5, { tetherK: 3.5, isMutated: isD25N });
+      const b25cg = add('C', isD25N ? 'ASN25B' : 'ASP25B', 2, 'CG', 'B', 1.8, -2.1, 0.2, { tetherK: 1.5, q: isD25N ? 0.15 : 0.35, label: isD25N ? 'ASN25B (Mut)' : 'ASP25B', isMutated: isD25N });
+      const b25o1 = add('O', isD25N ? 'ASN25B' : 'ASP25B', 2, 'OD1', 'B', 1.2, -1.6, 1.1, { tetherK: 0.8, pKaType: isD25N ? null : 'asp', q: isD25N ? -0.20 : -0.5, isMutated: isD25N });
+      const b25o2 = add(isD25N ? 'N' : 'O', isD25N ? 'ASN25B' : 'ASP25B', 2, 'OD2', 'B', 1.8, -1.7, -1.0, { tetherK: 0.8, pKaType: isD25N ? null : 'asp', q: isD25N ? 0.05 : -0.5, isMutated: isD25N });
+      bond(b25cb, b25cg); bond(b25cg, b25o1); bond(b25cg, b25o2);
+
+      // --- ASP30A / ASP30B (Electrostatic Pocket Rim) ---
+      const d30a1 = add('C', isD30N ? 'ASN30A' : 'ASP30A', 3, 'CG', 'A', -4.2, -1.4, 2.3, { tetherK: 3.0, q: 0.25, isMutated: isD30N });
+      const d30a2 = add('O', isD30N ? 'ASN30A' : 'ASP30A', 3, 'OD1', 'A', -3.4, -1.0, 1.6, { tetherK: 1.5, pKaType: isD30N ? null : 'asp', q: isD30N ? -0.15 : -0.5, label: isD30N ? 'ASN30A (Mut)' : 'ASP30A', isMutated: isD30N });
+      bond(d30a1, d30a2);
+
+      const d30b1 = add('C', isD30N ? 'ASN30B' : 'ASP30B', 4, 'CG', 'B', 4.2, -1.4, -2.3, { tetherK: 3.0, q: 0.25, isMutated: isD30N });
+      const d30b2 = add('O', isD30N ? 'ASN30B' : 'ASP30B', 4, 'OD1', 'B', 3.4, -1.0, -1.6, { tetherK: 1.5, pKaType: isD30N ? null : 'asp', q: isD30N ? -0.15 : -0.5, isMutated: isD30N });
+      bond(d30b1, d30b2);
+
+      // --- ARG8A / ARG8B Salt-Bridge Anchors ---
+      const r8a1 = add('C', 'ARG8A', 5, 'CZ', 'A', -6.0, 0.5, -2.5, { tetherK: 3.0, q: 0.2 });
+      const r8a2 = add('N', 'ARG8A', 5, 'NH1', 'A', -5.1, 0.8, -1.6, { tetherK: 1.2, pKaType: 'arg', q: 0.65, label: 'ARG8A' });
+      bond(r8a1, r8a2);
+
+      const r8b1 = add('C', 'ARG8B', 6, 'CZ', 'B', 6.0, 0.5, 2.5, { tetherK: 3.0, q: 0.2 });
+      const r8b2 = add('N', 'ARG8B', 6, 'NH1', 'B', 5.1, 0.8, 1.6, { tetherK: 1.2, pKaType: 'arg', q: 0.65 });
+      bond(r8b1, r8b2);
+
+      // --- Hydrophobic Pocket: VAL82 & ILE84 (Mutation Targets) ---
+      const v82Scale = isV82A ? 0.55 : 1.0;
+      const i84Scale = isI84V ? 0.70 : 1.0;
+
+      const pocket = [
+        { res: isV82A ? 'ALA82A' : 'VAL82A', rIdx: 7, ch: 'A', x: -5.2, y: -0.4, z: 0.5, mut: isV82A, eps: 0.14 * v82Scale, sig: 3.4 * (isV82A ? 0.82 : 1.0), lbl: isV82A ? 'ALA82A (Mut)' : 'VAL82A' },
+        { res: isV82A ? 'ALA82B' : 'VAL82B', rIdx: 8, ch: 'B', x:  5.2, y: -0.4, z: -0.5, mut: isV82A, eps: 0.14 * v82Scale, sig: 3.4 * (isV82A ? 0.82 : 1.0), lbl: '' },
+        { res: isI84V ? 'VAL84A' : 'ILE84A', rIdx: 9, ch: 'A', x: -3.9, y:  0.5, z: -3.2, mut: isI84V, eps: 0.16 * i84Scale, sig: 3.5 * (isI84V ? 0.88 : 1.0), lbl: isI84V ? 'VAL84A (Mut)' : 'ILE84A' },
+        { res: isI84V ? 'VAL84B' : 'ILE84B', rIdx: 10, ch: 'B', x:  3.9, y:  0.5, z:  3.2, mut: isI84V, eps: 0.16 * i84Scale, sig: 3.5 * (isI84V ? 0.88 : 1.0), lbl: '' },
+      ];
+      for (const p of pocket) {
+        const c1 = add('C', p.res, p.rIdx, 'CB', p.ch, p.x, p.y, p.z, { tetherK: 3.0, isMutated: p.mut, eps: p.eps, sigma: p.sig, label: p.lbl });
+        if (!p.mut || p.res.startsWith('VAL')) {
+          const c2 = add('C', p.res, p.rIdx, 'CG', p.ch, p.x * 0.84, p.y + 0.45, p.z * 0.84, { tetherK: 1.5, isMutated: p.mut, eps: p.eps, sigma: p.sig });
+          bond(c1, c2);
+        }
+      }
+
+      // --- Flexible Flap Tips: ILE50A / ILE50B ---
+      const f50a = add('N', 'ILE50A', 11, 'N', 'A', -1.8, 4.5, -1.1, { tetherK: 1.2, q: 0.35, label: 'ILE50A (Flap)' });
+      const f48a = add('O', 'GLY48A', 11, 'O', 'A', -3.0, 4.1, -0.4, { tetherK: 1.2, q: -0.4 });
+      bond(f50a, f48a);
+
+      const f50b = add('N', 'ILE50B', 12, 'N', 'B', 1.8, 4.5, 1.1, { tetherK: 1.2, q: 0.35, label: 'ILE50B (Flap)' });
+      const f48b = add('O', 'GLY48B', 12, 'O', 'B', 3.0, 4.1, 0.4, { tetherK: 1.2, q: -0.4 });
+      bond(f50b, f48b);
+
+      // --- Indinavir (MK1) Ligand ---
+      const lig = { isLigand: true };
+      const lC1 = add('C', 'MK1', 13, 'C1', 'L',  0.0,  0.8,  0.0, { ...lig, q: 0.15 });
+      const lOH = add('O', 'MK1', 13, 'O1', 'L',  0.0, -0.2,  0.0, { ...lig, q: -0.35 });
+      const lH1 = add('H', 'MK1', 13, 'H1', 'L',  0.0, -0.8,  0.6, { ...lig, q: 0.45 });
+      const lN1 = add('N', 'MK1', 13, 'N1', 'L', -1.3,  1.2,  0.4, { ...lig, pKaType: 'amine', q: 0.85, label: 'MK1 (Indinavir)' });
+      const lC2 = add('C', 'MK1', 13, 'C2', 'L',  1.3,  1.2, -0.4, { ...lig, q: 0.10 });
+      const lO2 = add('O', 'MK1', 13, 'O2', 'L',  1.5,  2.3, -0.9, { ...lig, q: -0.45 });
+      const lC3 = add('C', 'MK1', 13, 'C3', 'L', -2.5,  0.9, -0.3, { ...lig, q: 0.0 });
+      const lC4 = add('C', 'MK1', 13, 'C4', 'L', -2.6,  2.1,  1.1, { ...lig, q: 0.0 });
+      const lC5 = add('C', 'MK1', 13, 'C5', 'L',  2.5,  0.6,  0.2, { ...lig, q: 0.0 });
+      const lC6 = add('C', 'MK1', 13, 'C6', 'L',  2.7, -0.3,  1.3, { ...lig, q: 0.0 });
+      const lO3 = add('O', 'MK1', 13, 'O3', 'L', -1.4,  2.5, -0.2, { ...lig, q: -0.40 });
+
+      const ligBonds = [
+        [lC1, lOH], [lOH, lH1], [lC1, lN1], [lC1, lC2], [lC2, lO2],
+        [lN1, lC3], [lN1, lC4], [lC2, lC5], [lC5, lC6], [lN1, lO3],
+        [lC3, lC4], [lC1, lC3], [lC1, lC5], [lC2, lOH], [lN1, lOH], [lO2, lC5], [lO3, lC4]
+      ];
+      for (const [i, j] of ligBonds) bond(i, j, 160);
+
+      sim.atoms = atoms;
+      sim.bonds = bonds;
+      sim.hbondPairs = [];
+      updateProtonationStates();
+      assignMaxwellBoltzmannVelocities(sim.targetTemp);
+      computeNativeContacts();
+    }
+
+    function buildHelixPreset() {
+      const atoms = [];
+      const bonds = [];
+      const hbondPairs = [];
+      const N_RES = 20;
+      const radius = 2.3;
+      const rise = 1.5;
+      const angleStep = (100 * Math.PI) / 180;
+
+      let id = 0;
+      const add = (el, res, rIdx, name, x, y, z, opts = {}) => {
+        const a = makeAtom(id++, el, res, rIdx, name, 'A', x, y, z, opts);
+        atoms.push(a);
+        return a.id;
+      };
+
+      const nIds = [], caIds = [], cIds = [], oIds = [];
+      for (let r = 0; r < N_RES; r++) {
+        const theta = r * angleStep;
+        const y = (r - N_RES / 2) * rise;
+        const x = radius * Math.cos(theta);
+        const z = radius * Math.sin(theta);
+
+        const nId  = add('N', `ALA${r+1}`, r+1, 'N',  x * 0.85, y - 0.55, z * 0.85, { q: 0.30, label: r === 0 ? 'N-Term' : '' });
+        const caId = add('C', `ALA${r+1}`, r+1, 'CA', x,        y,        z,        { q: 0.10 });
+        const cId  = add('C', `ALA${r+1}`, r+1, 'C',  x * 1.05, y + 0.50, z * 1.05, { q: 0.25 });
+        const oId  = add('O', `ALA${r+1}`, r+1, 'O',  x * 1.25, y + 0.65, z * 1.25, { q: -0.45, label: r === N_RES-1 ? 'C-Term' : '' });
+
+        nIds.push(nId); caIds.push(caId); cIds.push(cId); oIds.push(oId);
+      }
+
+      const bond = (i, j, k = 200) => {
+        const a = atoms[i], b = atoms[j];
+        bonds.push({ i, j, r0: Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), k });
+      };
+
+      for (let r = 0; r < N_RES; r++) {
+        bond(nIds[r], caIds[r], 220);
+        bond(caIds[r], cIds[r], 220);
+        bond(cIds[r], oIds[r], 240);
+        bond(nIds[r], cIds[r], 110); // Bond angle restraint
+        bond(caIds[r], oIds[r], 110);
+        if (r < N_RES - 1) {
+          bond(cIds[r], nIds[r+1], 220);
+          bond(caIds[r], caIds[r+1], 130); // Peptide plane & helix dihedral stability
+        }
+        if (r + 4 < N_RES) {
+          hbondPairs.push({ i: oIds[r], j: nIds[r+4], r0: 2.9, depth: 3.6 });
+        }
+      }
+
+      sim.atoms = atoms;
+      sim.bonds = bonds;
+      sim.hbondPairs = hbondPairs;
+      assignMaxwellBoltzmannVelocities(sim.targetTemp);
+      computeNativeContacts();
+    }
+
+    function parsePDBText(text, sourceName = 'Custom PDB') {
+      const lines = text.split(/\r?\n/);
+      const raw = [];
+      for (const line of lines) {
+        if (line.startsWith('ATOM  ') || line.startsWith('HETATM')) {
+          const isHet = line.startsWith('HETATM');
+          const atomName = line.substring(12, 16).trim();
+          const resName = line.substring(17, 20).trim();
+          const chain = line.substring(21, 22).trim() || 'A';
+          const resSeq = parseInt(line.substring(22, 26).trim(), 10) || 1;
+          const x = parseFloat(line.substring(30, 38));
+          const y = parseFloat(line.substring(38, 46));
+          const z = parseFloat(line.substring(46, 54));
+          let el = line.substring(76, 78).trim().toUpperCase();
+          if (!el) el = atomName.replace(/[0-9]/g, '').charAt(0).toUpperCase();
+          if (!ELEMENTS[el]) el = 'C';
+          if (resName === 'HOH' || resName === 'WAT' || isNaN(x) || isNaN(y) || isNaN(z)) continue;
+          raw.push({ el, atomName, res: `${resName}${resSeq}`, resSeq, chain, isLigand: isHet, x, y, z });
+        }
+      }
+      if (!raw.length) {
+        showToast('No valid ATOM/HETATM records found.', 'error');
+        return false;
+      }
+
+      let filtered = raw;
+      let sub = false;
+      if (raw.length > 340) {
+        filtered = raw.filter(a => a.isLigand || ['N', 'CA', 'C', 'O'].includes(a.atomName));
+        if (filtered.length > 360) filtered = filtered.slice(0, 360);
+        sub = true;
+      }
+
+      let cx = 0, cy = 0, cz = 0;
+      for (const a of filtered) { cx += a.x; cy += a.y; cz += a.z; }
+      cx /= filtered.length; cy /= filtered.length; cz /= filtered.length;
+
+      const atoms = filtered.map((a, idx) => {
+        let q = a.el === 'O' ? -0.4 : (a.el === 'N' ? 0.3 : (a.el === 'H' ? 0.15 : 0));
+        return makeAtom(idx, a.el, a.res, a.resSeq, a.atomName, a.chain, a.x - cx, a.y - cy, a.z - cz, {
+          isLigand: a.isLigand,
+          q,
+          label: idx === 0 ? a.res : (idx === filtered.length - 1 ? a.res : ''),
+        });
+      });
+
+      const bonds = [];
+      for (let i = 0; i < atoms.length; i++) {
+        for (let j = i + 1; j < atoms.length; j++) {
+          const d2 = (atoms[i].x - atoms[j].x)**2 + (atoms[i].y - atoms[j].y)**2 + (atoms[i].z - atoms[j].z)**2;
+          const cut = (atoms[i].el === 'H' || atoms[j].el === 'H') ? 1.25 : 1.90;
+          if (d2 < cut * cut && d2 > 0.4) bonds.push({ i, j, r0: Math.sqrt(d2), k: 180 });
+        }
+      }
+
+      sim.atoms = atoms;
+      sim.bonds = bonds;
+      sim.hbondPairs = [];
+      assignMaxwellBoltzmannVelocities(sim.targetTemp);
+      computeNativeContacts();
+
+      document.getElementById('pdb-status').textContent = `Loaded ${sourceName}: ${atoms.length} atoms, ${bonds.length} bonds${sub ? ' (backbone filtered)' : ''}.`;
+      showToast(`Loaded ${sourceName} (${atoms.length} atoms)`, 'success');
+      return true;
+    }
+
+    async function fetchRCSB(pdbId) {
+      const id = pdbId.trim().toUpperCase();
+      if (id.length !== 4) { showToast('Enter a 4-letter PDB ID.', 'warn'); return; }
+      document.getElementById('pdb-status').textContent = `Fetching ${id} from RCSB...`;
+      try {
+        const res = await fetch(`https://files.rcsb.org/download/${id}.pdb`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        if (parsePDBText(text, `RCSB ${id}`)) {
+          resetSimCounters();
+          rebuildSceneMeshes();
+          document.getElementById('hud-preset').textContent = `RCSB PDB: ${id}`;
+        }
+      } catch (err) {
+        document.getElementById('pdb-status').textContent = `Fetch failed (${err.message}). Try local .pdb upload.`;
+        showToast(`RCSB fetch failed for ${id}.`, 'error');
+      }
+    }
+
+    function computeNativeContacts() {
+      sim.nativeContacts = [];
+      const n = sim.atoms.length;
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          if (Math.abs(sim.atoms[i].resIdx - sim.atoms[j].resIdx) < 2) continue;
+          const d = Math.hypot(sim.atoms[i].rx - sim.atoms[j].rx, sim.atoms[i].ry - sim.atoms[j].ry, sim.atoms[i].rz - sim.atoms[j].rz);
+          if (d <= 6.5) sim.nativeContacts.push({ i, j, r0: d });
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. RIGOROUS PHYSICS ENGINE (EXACT ANALYTICAL GRADIENTS)
+    // =========================================================================
+    function randn() {
+      const u1 = Math.max(1e-7, Math.random()), u2 = Math.random();
+      return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    }
+
+    function assignMaxwellBoltzmannVelocities(tempK) {
+      const atoms = sim.atoms;
+      if (!atoms.length) return;
+      let px = 0, py = 0, pz = 0, totalM = 0;
+      for (const a of atoms) {
+        const s = Math.sqrt((K_B * tempK * ACCEL_CONV) / a.mass);
+        a.vx = randn() * s; a.vy = randn() * s; a.vz = randn() * s;
+        px += a.mass * a.vx; py += a.mass * a.vy; pz += a.mass * a.vz;
+        totalM += a.mass;
+      }
+      for (const a of atoms) { a.vx -= px / totalM; a.vy -= py / totalM; a.vz -= pz / totalM; }
+    }
+
+    // Exact analytical potential & force computation (-grad U = F)
+    function computeForces(atoms, bonds, hbondPairs, params, opts = {}) {
+      const n = atoms.length;
+      for (let i = 0; i < n; i++) { atoms[i].fx = 0; atoms[i].fy = 0; atoms[i].fz = 0; }
+
+      let pe = 0;
+      let vdwBind = 0, elecBind = 0, polarBind = 0, nonpolBind = 0;
+      const kappa = 0.329 * Math.sqrt(Math.max(0, params.ionicStrength / 1000));
+      const elecPref = K_E / EPSILON_R;
+      const includeTethers = opts.includeTethers !== false;
+
+      // 1. Harmonic Covalent Bonds
+      const bonded = new Set();
+      for (let b = 0; b < bonds.length; b++) {
+        const { i, j, r0, k } = bonds[b];
+        bonded.add(i < j ? i * n + j : j * n + i);
+        const ai = atoms[i], aj = atoms[j];
+        const dx = aj.x - ai.x, dy = aj.y - ai.y, dz = aj.z - ai.z;
+        const r = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-8;
+        const dr = r - r0;
+        pe += 0.5 * k * dr * dr;
+        // dU/dr = k * dr -> F_i = +(k*dr/r) * (r_j - r_i)
+        const f = (k * dr) / r;
+        ai.fx += f * dx; ai.fy += f * dy; ai.fz += f * dz;
+        aj.fx -= f * dx; aj.fy -= f * dy; aj.fz -= f * dz;
+      }
+
+      // 2. Scaffold Tethers (optional; disabled during Newton's 3rd Law internal test)
+      if (includeTethers) {
+        for (let i = 0; i < n; i++) {
+          const a = atoms[i];
+          if (a.tetherK > 0) {
+            const dx = a.x - a.rx, dy = a.y - a.ry, dz = a.z - a.rz;
+            pe += 0.5 * a.tetherK * (dx * dx + dy * dy + dz * dz);
+            a.fx -= a.tetherK * dx; a.fy -= a.tetherK * dy; a.fz -= a.tetherK * dz;
+          }
+        }
+      }
+
+      // 3. Alpha-Helix i -> i+4 12-10 H-Bond Potential (smooth, no hard discontinuity)
+      for (let h = 0; h < hbondPairs.length; h++) {
+        const { i, j, r0, depth } = hbondPairs[h];
+        const ai = atoms[i], aj = atoms[j];
+        const dx = aj.x - ai.x, dy = aj.y - ai.y, dz = aj.z - ai.z;
+        const r2 = dx * dx + dy * dy + dz * dz + 0.04; // smooth soft-core eps^2 = 0.04
+        const r = Math.sqrt(r2);
+        const sr = r0 / r;
+        const sr2 = sr * sr, sr10 = sr2 * sr2 * sr2 * sr2 * sr2, sr12 = sr10 * sr2;
+        pe += depth * (5 * sr12 - 6 * sr10);
+        // dU/dr = depth * (-60*sr12 + 60*sr10) / r; F_i = (dU/dr) * (dx/r)
+        const dUdr_over_r = (depth * (-60 * sr12 + 60 * sr10)) / r2;
+        ai.fx += dUdr_over_r * dx; ai.fy += dUdr_over_r * dy; ai.fz += dUdr_over_r * dz;
+        aj.fx -= dUdr_over_r * dx; aj.fy -= dUdr_over_r * dy; aj.fz -= dUdr_over_r * dz;
+      }
+
+      // 4. Non-Bonded: Smooth Soft-Core LJ 12-6 + Debye-Hückel Electrostatics
+      const interactions = opts.recordInteractions ? [] : null;
+      for (let i = 0; i < n; i++) {
+        const ai = atoms[i];
+        for (let j = i + 1; j < n; j++) {
+          if (bonded.has(i * n + j)) continue;
+          const aj = atoms[j];
+          const dx = aj.x - ai.x, dy = aj.y - ai.y, dz = aj.z - ai.z;
+          const r2Raw = dx * dx + dy * dy + dz * dz;
+          const rRaw = Math.sqrt(r2Raw) || 1e-8;
+
+          // Smooth soft-core distance: r_eff = sqrt(r^2 + alpha^2) so gradient is exact everywhere
+          const sigma = 0.5 * (ai.sigma + aj.sigma);
+          const eps = Math.sqrt(ai.eps * aj.eps);
+          const alpha2 = (0.35 * sigma) ** 2;
+          const r2Eff = r2Raw + alpha2;
+          const invR2 = 1.0 / r2Eff;
+          const sr2 = (sigma * sigma) * invR2;
+          const sr6 = sr2 * sr2 * sr2;
+          const sr12 = sr6 * sr6;
+
+          const uLJ = 4 * eps * (sr12 - sr6);
+          // dU_LJ / d(r^2) = 4*eps * (-6*sr12 + 3*sr6) / r2Eff -> F_i = 2*(dU/dr^2)*(-dx) = (24*eps*(2*sr12 - sr6)/r2Eff)*(-dx)
+          let dU_dr_over_r = -24 * eps * (2 * sr12 - sr6) * invR2;
+
+          // Smooth Debye-Hückel Electrostatics (r_e = sqrt(r^2 + 0.64))
+          let uElec = 0;
+          const qq = ai.q * aj.q;
+          if (Math.abs(qq) > 1e-6) {
+            const re2 = r2Raw + 0.64;
+            const re = Math.sqrt(re2);
+            const expKR = Math.exp(-kappa * re);
+            uElec = elecPref * qq * expKR / re;
+            dU_dr_over_r += -elecPref * qq * expKR * (1 + kappa * re) / (re2 * re);
+          }
+
+          pe += uLJ + uElec;
+
+          // F_i = +(dU/dr / r) * (r_j - r_i)
+          const fx = dU_dr_over_r * dx;
+          const fy = dU_dr_over_r * dy;
+          const fz = dU_dr_over_r * dz;
+          ai.fx += fx; ai.fy += fy; ai.fz += fz;
+          aj.fx -= fx; aj.fy -= fy; aj.fz -= fz;
+
+          // MM/GBSA Binding Decomposition (Receptor-Ligand pairs)
+          if (ai.isLigand !== aj.isLigand) {
+            vdwBind += uLJ;
+            elecBind += uElec;
+            if (rRaw < 8.0) {
+              // Born-like implicit polar desolvation penalty & SASA nonpolar hydrophobic burial
+              if (Math.abs(qq) > 0.04) polarBind += 0.32 * Math.abs(uElec) * Math.exp(-0.25 * rRaw);
+              if (ai.el === 'C' && aj.el === 'C' && rRaw < 5.5) nonpolBind -= 0.085 * (5.5 - rRaw);
+            }
+          }
+
+          // H-bonds & Salt Bridges
+          if (interactions && rRaw <= 3.8) {
+            const isSalt = (qq < -0.18) && ((ai.el === 'N' && aj.el === 'O') || (ai.el === 'O' && aj.el === 'N'));
+            const isHB = !isSalt && rRaw <= 3.5 && (ai.el === 'O' || ai.el === 'N') && (aj.el === 'O' || aj.el === 'N' || aj.el === 'H');
+            if (isSalt) interactions.push({ i, j, type: 'salt', dist: rRaw });
+            else if (isHB && (ai.chain !== aj.chain || Math.abs(ai.resIdx - aj.resIdx) >= 3)) {
+              interactions.push({ i, j, type: 'hbond', dist: rRaw });
+            }
+          }
+        }
+      }
+
+      if (opts.recordInteractions) {
+        sim.activeInteractions = interactions;
+        sim.hbondOccSamples++;
+        if (interactions.length > 0) sim.hbondOccHits++;
+      }
+
+      const totalBind = vdwBind + elecBind + polarBind + nonpolBind;
+      return { pe, mmgbsa: { vdw: vdwBind, elec: elecBind, polar: polarBind, nonpol: nonpolBind, total: totalBind } };
+    }
+
+    function computeKineticAndTemp(atoms) {
+      let ke = 0;
+      for (const a of atoms) {
+        ke += 0.5 * a.mass * (a.vx * a.vx + a.vy * a.vy + a.vz * a.vz) / ACCEL_CONV;
+      }
+      const dof = Math.max(1, 3 * atoms.length - 3);
+      return { ke, temp: (2 * ke) / (dof * K_B) };
+    }
+
+    function applyLangevinThermostat(atoms, targetTemp, dt, gamma) {
+      const c1 = Math.exp(-gamma * dt);
+      const c2 = Math.sqrt(1 - c1 * c1);
+      for (const a of atoms) {
+        const sigmaV = Math.sqrt((K_B * targetTemp * ACCEL_CONV) / a.mass);
+        a.vx = c1 * a.vx + c2 * sigmaV * randn();
+        a.vy = c1 * a.vy + c2 * sigmaV * randn();
+        a.vz = c1 * a.vz + c2 * sigmaV * randn();
+      }
+    }
+
+    function stepVelocityVerlet(atoms, bonds, hbondPairs, params, opts = {}) {
+      const dt = params.dt;
+      const halfDt = 0.5 * dt;
+      for (const a of atoms) {
+        const invM = ACCEL_CONV / a.mass;
+        a.vx += halfDt * a.fx * invM;
+        a.vy += halfDt * a.fy * invM;
+        a.vz += halfDt * a.fz * invM;
+        a.x += dt * a.vx;
+        a.y += dt * a.vy;
+        a.z += dt * a.vz;
+      }
+      const res = computeForces(atoms, bonds, hbondPairs, params, opts);
+      for (const a of atoms) {
+        const invM = ACCEL_CONV / a.mass;
+        a.vx += halfDt * a.fx * invM;
+        a.vy += halfDt * a.fy * invM;
+        a.vz += halfDt * a.fz * invM;
+      }
+      if (params.ensemble === 'NVT') applyLangevinThermostat(atoms, params.targetTemp, dt, params.gamma);
+      return res;
+    }
+
+    function stepRK4(atoms, bonds, hbondPairs, params, opts = {}) {
+      const dt = params.dt;
+      const n = atoms.length;
+      const x0 = new Float64Array(n * 3), v0 = new Float64Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        x0[i*3] = atoms[i].x; x0[i*3+1] = atoms[i].y; x0[i*3+2] = atoms[i].z;
+        v0[i*3] = atoms[i].vx; v0[i*3+1] = atoms[i].vy; v0[i*3+2] = atoms[i].vz;
+      }
+      const k1x = new Float64Array(n*3), k1v = new Float64Array(n*3);
+      const k2x = new Float64Array(n*3), k2v = new Float64Array(n*3);
+      const k3x = new Float64Array(n*3), k3v = new Float64Array(n*3);
+      const k4x = new Float64Array(n*3), k4v = new Float64Array(n*3);
+
+      computeForces(atoms, bonds, hbondPairs, params, { includeTethers: opts.includeTethers });
+      for (let i = 0; i < n; i++) {
+        const invM = ACCEL_CONV / atoms[i].mass;
+        k1x[i*3] = v0[i*3]; k1x[i*3+1] = v0[i*3+1]; k1x[i*3+2] = v0[i*3+2];
+        k1v[i*3] = atoms[i].fx * invM; k1v[i*3+1] = atoms[i].fy * invM; k1v[i*3+2] = atoms[i].fz * invM;
+        atoms[i].x = x0[i*3] + 0.5*dt*k1x[i*3]; atoms[i].y = x0[i*3+1] + 0.5*dt*k1x[i*3+1]; atoms[i].z = x0[i*3+2] + 0.5*dt*k1x[i*3+2];
+      }
+      computeForces(atoms, bonds, hbondPairs, params, { includeTethers: opts.includeTethers });
+      for (let i = 0; i < n; i++) {
+        const invM = ACCEL_CONV / atoms[i].mass;
+        k2x[i*3] = v0[i*3] + 0.5*dt*k1v[i*3]; k2x[i*3+1] = v0[i*3+1] + 0.5*dt*k1v[i*3+1]; k2x[i*3+2] = v0[i*3+2] + 0.5*dt*k1v[i*3+2];
+        k2v[i*3] = atoms[i].fx * invM; k2v[i*3+1] = atoms[i].fy * invM; k2v[i*3+2] = atoms[i].fz * invM;
+        atoms[i].x = x0[i*3] + 0.5*dt*k2x[i*3]; atoms[i].y = x0[i*3+1] + 0.5*dt*k2x[i*3+1]; atoms[i].z = x0[i*3+2] + 0.5*dt*k2x[i*3+2];
+      }
+      computeForces(atoms, bonds, hbondPairs, params, { includeTethers: opts.includeTethers });
+      for (let i = 0; i < n; i++) {
+        const invM = ACCEL_CONV / atoms[i].mass;
+        k3x[i*3] = v0[i*3] + 0.5*dt*k2v[i*3]; k3x[i*3+1] = v0[i*3+1] + 0.5*dt*k2v[i*3+1]; k3x[i*3+2] = v0[i*3+2] + 0.5*dt*k2v[i*3+2];
+        k3v[i*3] = atoms[i].fx * invM; k3v[i*3+1] = atoms[i].fy * invM; k3v[i*3+2] = atoms[i].fz * invM;
+        atoms[i].x = x0[i*3] + dt*k3x[i*3]; atoms[i].y = x0[i*3+1] + dt*k3x[i*3+1]; atoms[i].z = x0[i*3+2] + dt*k3x[i*3+2];
+      }
+      computeForces(atoms, bonds, hbondPairs, params, { includeTethers: opts.includeTethers });
+      for (let i = 0; i < n; i++) {
+        const invM = ACCEL_CONV / atoms[i].mass;
+        k4x[i*3] = v0[i*3] + dt*k3v[i*3]; k4x[i*3+1] = v0[i*3+1] + dt*k3v[i*3+1]; k4x[i*3+2] = v0[i*3+2] + dt*k3v[i*3+2];
+        k4v[i*3] = atoms[i].fx * invM; k4v[i*3+1] = atoms[i].fy * invM; k4v[i*3+2] = atoms[i].fz * invM;
+        atoms[i].x = x0[i*3] + (dt/6)*(k1x[i*3] + 2*k2x[i*3] + 2*k3x[i*3] + k4x[i*3]);
+        atoms[i].y = x0[i*3+1] + (dt/6)*(k1x[i*3+1] + 2*k2x[i*3+1] + 2*k3x[i*3+1] + k4x[i*3+1]);
+        atoms[i].z = x0[i*3+2] + (dt/6)*(k1x[i*3+2] + 2*k2x[i*3+2] + 2*k3x[i*3+2] + k4x[i*3+2]);
+        atoms[i].vx = v0[i*3] + (dt/6)*(k1v[i*3] + 2*k2v[i*3] + 2*k3v[i*3] + k4v[i*3]);
+        atoms[i].vy = v0[i*3+1] + (dt/6)*(k1v[i*3+1] + 2*k2v[i*3+1] + 2*k3v[i*3+1] + k4v[i*3+1]);
+        atoms[i].vz = v0[i*3+2] + (dt/6)*(k1v[i*3+2] + 2*k2v[i*3+2] + 2*k3v[i*3+2] + k4v[i*3+2]);
+      }
+      const res = computeForces(atoms, bonds, hbondPairs, params, opts);
+      if (params.ensemble === 'NVT') applyLangevinThermostat(atoms, params.targetTemp, dt, params.gamma);
+      return res;
+    }
+
+    // =========================================================================
+    // 7. STRUCTURAL & STATMECH ANALYTICS
+    // =========================================================================
+    function computeRMSD() {
+      let s = 0;
+      for (const a of sim.atoms) {
+        const d2 = (a.x - a.rx)**2 + (a.y - a.ry)**2 + (a.z - a.rz)**2;
+        s += d2;
+        a.sumSqDisp += d2;
+        a.rmsfCount++;
+      }
+      return Math.sqrt(s / Math.max(1, sim.atoms.length));
+    }
+
+    function computeQFraction() {
+      if (!sim.nativeContacts.length) return 1.0;
+      let formed = 0;
+      for (const c of sim.nativeContacts) {
+        const ai = sim.atoms[c.i], aj = sim.atoms[c.j];
+        const d = Math.hypot(ai.x - aj.x, ai.y - aj.y, ai.z - aj.z);
+        if (d <= 1.25 * c.r0) formed++;
+      }
+      return formed / sim.nativeContacts.length;
+    }
+
+    function dihedralAngle(p1, p2, p3, p4) {
+      const b1x = p2.x - p1.x, b1y = p2.y - p1.y, b1z = p2.z - p1.z;
+      const b2x = p3.x - p2.x, b2y = p3.y - p2.y, b2z = p3.z - p2.z;
+      const b3x = p4.x - p3.x, b3y = p4.y - p3.y, b3z = p4.z - p3.z;
+      const n1x = b1y*b2z - b1z*b2y, n1y = b1z*b2x - b1x*b2z, n1z = b1x*b2y - b1y*b2x;
+      const n2x = b2y*b3z - b2z*b3y, n2y = b2z*b3x - b2x*b3z, n2z = b2x*b3y - b2y*b3x;
+      const b2Len = Math.hypot(b2x, b2y, b2z) || 1e-8;
+      const m1x = (n1y*b2z - n1z*b2y)/b2Len, m1y = (n1z*b2x - n1x*b2z)/b2Len, m1z = (n1x*b2y - n1y*b2x)/b2Len;
+      const x = n1x*n2x + n1y*n2y + n1z*n2z;
+      const y = m1x*n2x + m1y*n2y + m1z*n2z;
+      return Math.atan2(y, x) * (180 / Math.PI);
+    }
+
+    function computeRamachandran() {
+      const resMap = new Map();
+      for (const a of sim.atoms) {
+        if (['N', 'CA', 'C'].includes(a.atomName)) {
+          if (!resMap.has(a.resIdx)) resMap.set(a.resIdx, {});
+          resMap.get(a.resIdx)[a.atomName] = a;
+        }
+      }
+      const keys = Array.from(resMap.keys()).sort((a, b) => a - b);
+      const pts = [];
+      for (let i = 1; i < keys.length - 1; i++) {
+        const prev = resMap.get(keys[i - 1]), curr = resMap.get(keys[i]), next = resMap.get(keys[i + 1]);
+        if (prev.C && curr.N && curr.CA && curr.C && next.N) {
+          pts.push({
+            phi: dihedralAngle(prev.C, curr.N, curr.CA, curr.C),
+            psi: dihedralAngle(curr.N, curr.CA, curr.C, next.N),
+          });
+        }
+      }
+      return pts;
+    }
+
+    // =========================================================================
+    // 8. STEERED MD (SMD) & JARZYNSKI PMF PROFILER
+    // =========================================================================
+    function runSMDProtocol() {
+      if (sim.preset !== 'docking') {
+        showToast('Switch to HIV-1 Protease Docking preset to run SMD unbinding.', 'warn');
+        return;
+      }
+      const nTrials = parseInt(document.getElementById('smd-trials').value, 10) || 3;
+      const nSteps = 90;
+      const kPull = 8.0; // kcal / (mol * A^2)
+      const pullDist = 9.0; // A
+      const dr = pullDist / nSteps;
+      const beta = 1.0 / (K_B * sim.targetTemp);
+
+      const allForces = Array.from({ length: nSteps }, () => 0);
+      const trialWorks = Array.from({ length: nTrials }, () => new Float64Array(nSteps));
+      const extensions = Array.from({ length: nSteps }, (_, s) => s * dr);
+      let fMaxPn = 0;
+
+      for (let t = 0; t < nTrials; t++) {
+        const atoms = sim.atoms.map(a => ({ ...a }));
+        // Randomize thermal initial velocities per trial
+        for (const a of atoms) {
+          const s = Math.sqrt((K_B * sim.targetTemp * ACCEL_CONV) / a.mass);
+          a.vx = randn() * s; a.vy = randn() * s; a.vz = randn() * s;
+        }
+        const ligIdx = atoms.map((a, idx) => a.isLigand ? idx : -1).filter(i => i >= 0);
+        const getLigY = () => ligIdx.reduce((acc, idx) => acc + atoms[idx].y, 0) / ligIdx.length;
+        const y0 = getLigY();
+        let cumWork = 0;
+
+        const params = { ...sim, ensemble: 'NVT', dt: 1.2 };
+        computeForces(atoms, sim.bonds, sim.hbondPairs, params);
+
+        for (let s = 0; s < nSteps; s++) {
+          const yTarget = y0 + s * dr;
+          const yCurr = getLigY();
+          const fSpring = kPull * (yTarget - yCurr); // kcal/(mol*A)
+          const fPerAtom = fSpring / ligIdx.length;
+          for (const idx of ligIdx) atoms[idx].fy += fPerAtom;
+
+          stepVelocityVerlet(atoms, sim.bonds, sim.hbondPairs, params);
+          cumWork += Math.max(0, fSpring) * dr;
+          trialWorks[t][s] = cumWork;
+
+          const fPn = Math.max(0, fSpring) * KCAL_A_TO_PN;
+          allForces[s] += fPn / nTrials;
+          if (fPn > fMaxPn) fMaxPn = fPn;
+        }
+      }
+
+      // Jarzynski Equality: dG(r) = -(1/beta) * ln( (1/N) * sum_t exp(-beta * W_t(r)) )
+      const pmf = new Float64Array(nSteps);
+      let maxBarrier = 0;
+      for (let s = 0; s < nSteps; s++) {
+        let minExp = Infinity;
+        for (let t = 0; t < nTrials; t++) minExp = Math.min(minExp, beta * trialWorks[t][s]);
+        let sumExp = 0;
+        for (let t = 0; t < nTrials; t++) sumExp += Math.exp(-(beta * trialWorks[t][s] - minExp));
+        pmf[s] = (minExp - Math.log(sumExp / nTrials)) / beta;
+        if (pmf[s] > maxBarrier) maxBarrier = pmf[s];
+      }
+
+      sim.smdData = { extensions, avgForcePn: allForces, pmf: Array.from(pmf), fMaxPn, maxBarrier, nTrials };
+      document.getElementById('smd-status').textContent = `Done (${nTrials} trials)`;
+      document.getElementById('smd-fmax').textContent = `F_max: ${fMaxPn.toFixed(1)} pN`;
+      document.getElementById('smd-barrier').textContent = `Barrier: ${maxBarrier.toFixed(2)} kcal/mol`;
+      drawSMDCharts();
+      showToast(`SMD complete (${nTrials} trials). Jarzynski barrier: ${maxBarrier.toFixed(2)} kcal/mol`, 'success');
+    }
+
+    // =========================================================================
+    // 9. AUTOMATED PHYSICS VERIFICATION SUITE & INTEGRATOR BENCHMARK
+    // =========================================================================
+    function runVerificationSuite() {
+      const results = [];
+      const baseAtoms = sim.atoms.map(a => ({ ...a }));
+      const params = { ...sim, ensemble: 'NVE', dt: 1.0 };
+
+      // Test 1: Analytical Force vs Central Finite-Difference Gradient (-grad U = F)
+      computeForces(baseAtoms, sim.bonds, sim.hbondPairs, params, { includeTethers: true });
+      const eps = 1e-4;
+      let maxRelErr = 0;
+      const checkCount = Math.min(8, baseAtoms.length);
+      for (let i = 0; i < checkCount; i++) {
+        const fxAna = baseAtoms[i].fx;
+        const origX = baseAtoms[i].x;
+        baseAtoms[i].x = origX + eps;
+        const uPlus = computeForces(baseAtoms, sim.bonds, sim.hbondPairs, params, { includeTethers: true }).pe;
+        baseAtoms[i].x = origX - eps;
+        const uMinus = computeForces(baseAtoms, sim.bonds, sim.hbondPairs, params, { includeTethers: true }).pe;
+        baseAtoms[i].x = origX;
+        const fxNum = -(uPlus - uMinus) / (2 * eps);
+        const err = Math.abs(fxAna - fxNum) / (Math.abs(fxNum) + 1.0);
+        if (err > maxRelErr) maxRelErr = err;
+      }
+      results.push({ name: '1. Analytical Force vs -∇U (FD)', pass: maxRelErr < 1e-3, detail: `max rel err = ${maxRelErr.toExponential(2)}` });
+
+      // Test 2: Newton's 3rd Law Momentum Conservation (|Sum F_i| on internal forces)
+      const internalAtoms = sim.atoms.map(a => ({ ...a }));
+      computeForces(internalAtoms, sim.bonds, sim.hbondPairs, params, { includeTethers: false });
+      let sfx = 0, sfy = 0, sfz = 0;
+      for (const a of internalAtoms) { sfx += a.fx; sfy += a.fy; sfz += a.fz; }
+      const netF = Math.hypot(sfx, sfy, sfz);
+      results.push({ name: '2. Newton 3rd Law (|ΣF_int|)', pass: netF < 1e-9, detail: `|ΣF| = ${netF.toExponential(2)} kcal/(mol·Å)` });
+
+      // Test 3: Symplectic Time-Reversibility (Verlet forward N, reverse v, backward N)
+      const revAtoms = sim.atoms.map(a => ({ ...a }));
+      const origPos = revAtoms.map(a => [a.x, a.y, a.z]);
+      computeForces(revAtoms, sim.bonds, sim.hbondPairs, params, { includeTethers: true });
+      const nRev = 25;
+      for (let s = 0; s < nRev; s++) stepVelocityVerlet(revAtoms, sim.bonds, sim.hbondPairs, params);
+      for (const a of revAtoms) { a.vx = -a.vx; a.vy = -a.vy; a.vz = -a.vz; }
+      for (let s = 0; s < nRev; s++) stepVelocityVerlet(revAtoms, sim.bonds, sim.hbondPairs, params);
+      let posErr = 0;
+      for (let i = 0; i < revAtoms.length; i++) {
+        posErr = Math.max(posErr, Math.hypot(revAtoms[i].x - origPos[i][0], revAtoms[i].y - origPos[i][1], revAtoms[i].z - origPos[i][2]));
+      }
+      results.push({ name: '3. Symplectic Time-Reversibility', pass: posErr < 1e-6, detail: `max Δr = ${posErr.toExponential(2)} Å` });
+
+      // Test 4: Equipartition Temperature Convergence (Langevin NVT)
+      const eqAtoms = sim.atoms.map(a => ({ ...a }));
+      const eqParams = { ...sim, ensemble: 'NVT', dt: 1.5, gamma: 0.05 };
+      computeForces(eqAtoms, sim.bonds, sim.hbondPairs, eqParams);
+      let avgT = 0;
+      const eqSteps = 120;
+      for (let s = 0; s < eqSteps; s++) {
+        stepVelocityVerlet(eqAtoms, sim.bonds, sim.hbondPairs, eqParams);
+        if (s >= 40) avgT += computeKineticAndTemp(eqAtoms).temp / (eqSteps - 40);
+      }
+      const tErrPct = Math.abs(avgT - sim.targetTemp) / sim.targetTemp * 100;
+      results.push({ name: '4. Equipartition Temp Convergence', pass: tErrPct < 20, detail: `<T> = ${avgT.toFixed(1)} K (target ${sim.targetTemp} K)` });
+
+      sim.verifyResults = results;
+      const container = document.getElementById('verify-results');
+      container.innerHTML = results.map(r => `
+        <div class="bg-obsidian/80 border ${r.pass ? 'border-emerald-500/40' : 'border-rose-500/40'} rounded-lg p-2 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-slate-200 font-semibold">${r.name}</div>
+            <div class="text-[10px] text-slate-400">${r.detail}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.pass ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${r.pass ? 'PASS' : 'FAIL'}</span>
+        </div>
+      `).join('');
+      showToast('Physics Verification Suite completed.', 'success');
+    }
+
+    function runBenchmark() {
+      const baseDt = sim.dt;
+      const dts = [baseDt, baseDt / 2, baseDt / 4];
+      const rows = [];
+      for (const integ of ['verlet', 'rk4']) {
+        for (let idx = 0; idx < dts.length; idx++) {
+          const dt = dts[idx];
+          const steps = 60 * Math.pow(2, idx);
+          const testAtoms = sim.atoms.map(a => ({ ...a }));
+          const params = { ...sim, dt, ensemble: 'NVE' };
+          const t0 = performance.now();
+          const pe0 = computeForces(testAtoms, sim.bonds, sim.hbondPairs, params).pe;
+          const e0 = pe0 + computeKineticAndTemp(testAtoms).ke;
+          let maxDrift = 0;
+          for (let s = 0; s < steps; s++) {
+            const res = integ === 'verlet'
+              ? stepVelocityVerlet(testAtoms, sim.bonds, sim.hbondPairs, params)
+              : stepRK4(testAtoms, sim.bonds, sim.hbondPairs, params);
+            const etot = res.pe + computeKineticAndTemp(testAtoms).ke;
+            const d = Math.abs((etot - e0) / (Math.abs(e0) + 1e-6)) * 100;
+            if (d > maxDrift) maxDrift = d;
+          }
+          rows.push({ integ: integ === 'verlet' ? 'Verlet' : 'RK4', dt, steps, maxDrift, ms: performance.now() - t0 });
+        }
+      }
+      sim.benchResults = rows;
+      document.getElementById('bench-results').innerHTML = `
+        <table class="w-full text-left border-collapse">
+          <thead><tr class="border-b border-slate-700 text-slate-400">
+            <th class="py-1">Integ</th><th class="py-1">Δt(fs)</th><th class="py-1">Max |ΔE/E₀|</th><th class="py-1">Time</th>
+          </tr></thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr class="border-b border-slate-800/70">
+                <td class="py-1 font-semibold ${r.integ === 'RK4' ? 'text-indigo-300' : 'text-cyan-300'}">${r.integ}</td>
+                <td class="py-1">${r.dt.toFixed(2)}</td>
+                <td class="py-1 ${r.maxDrift < 0.5 ? 'text-emerald-400' : 'text-amber-300'}">${r.maxDrift.toFixed(4)}%</td>
+                <td class="py-1 text-slate-400">${r.ms.toFixed(1)}ms</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+      showToast('Integrator Δt benchmark completed.', 'success');
+    }
+
+    // =========================================================================
+    // 10. THREE.JS 3D VIEWPORT + CUSTOM ORBIT CONTROLS + RAYCASTING
+    // =========================================================================
+    const canvas = document.getElementById('webgl-canvas');
+    const viewport = document.getElementById('viewport-container');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor(0x070a12, 1);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x070a12, 0.012);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 250);
+
+    // Custom Spherical OrbitControls (zero external addon dependency)
+    const orbit = {
+      target: new THREE.Vector3(0, 0, 0),
+      radius: 22,
+      theta: 0.3,
+      phi: 1.35,
+      dragging: false,
+      panning: false,
+      lastX: 0, lastY: 0,
+      update() {
+        this.phi = Math.max(0.1, Math.min(Math.PI - 0.1, this.phi));
+        this.radius = Math.max(5, Math.min(90, this.radius));
+        camera.position.set(
+          this.target.x + this.radius * Math.sin(this.phi) * Math.sin(this.theta),
+          this.target.y + this.radius * Math.cos(this.phi),
+          this.target.z + this.radius * Math.sin(this.phi) * Math.cos(this.theta)
+        );
+        camera.lookAt(this.target);
+      }
+    };
+    orbit.update();
+
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('pointerdown', e => {
+      orbit.dragging = true;
+      orbit.panning = e.button === 2 || e.shiftKey;
+      orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { orbit.dragging = false; orbit.panning = false; });
+    window.addEventListener('pointermove', e => {
+      if (!orbit.dragging) return;
+      const dx = e.clientX - orbit.lastX, dy = e.clientY - orbit.lastY;
+      orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+      if (orbit.panning) {
+        const panSpeed = orbit.radius * 0.0018;
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+        orbit.target.addScaledVector(right, -dx * panSpeed);
+        orbit.target.addScaledVector(up, dy * panSpeed);
+      } else {
+        orbit.theta -= dx * 0.007;
+        orbit.phi -= dy * 0.007;
+      }
+      orbit.update();
+    });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      orbit.radius *= (1 + Math.sign(e.deltaY) * 0.08);
+      orbit.update();
+    }, { passive: false });
+
+    // Lighting & Grid
+    scene.add(new THREE.AmbientLight(0x94a3b8, 0.8));
+    const l1 = new THREE.DirectionalLight(0xffffff, 1.25); l1.position.set(12, 18, 15); scene.add(l1);
+    const l2 = new THREE.DirectionalLight(0x22d3ee, 0.55); l2.position.set(-14, -10, -10); scene.add(l2);
+    const grid = new THREE.GridHelper(34, 34, 0x1f2937, 0x111827); grid.position.y = -8; scene.add(grid);
+
+    const molGroup = new THREE.Group();
+    const hbondGroup = new THREE.Group();
+    const efieldGroup = new THREE.Group();
+    const ringGroup = new THREE.Group();
+    scene.add(molGroup, hbondGroup, efieldGroup, ringGroup);
+
+    let atomMeshes = [], bondMeshes = [], mutRings = [], labelItems = [];
+    const sphereGeo = new THREE.SphereGeometry(1, 18, 14);
+    const cylGeo = new THREE.CylinderGeometry(0.11, 0.11, 1, 8);
+    const ringGeo = new THREE.TorusGeometry(0.85, 0.08, 10, 24);
+
+    // Raycasting for Atom Selection Tooltip
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    canvas.addEventListener('click', e => {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(atomMeshes);
+      const tip = document.getElementById('atom-tooltip');
+      if (hits.length > 0) {
+        const idx = atomMeshes.indexOf(hits[0].object);
+        const a = sim.atoms[idx];
+        if (a) {
+          tip.innerHTML = `<div class="text-cyan-300 font-bold">${a.res} · ${a.atomName} (${a.el})</div>
+            <div>Chain: ${a.chain} | q: ${a.q >= 0 ? '+' : ''}${a.q.toFixed(2)}e</div>
+            <div>Pos: (${a.x.toFixed(1)}, ${a.y.toFixed(1)}, ${a.z.toFixed(1)}) Å</div>`;
+          tip.style.left = `${Math.min(rect.width - 180, e.clientX - rect.left + 12)}px`;
+          tip.style.top = `${Math.max(10, e.clientY - rect.top - 10)}px`;
+          tip.classList.remove('hidden');
+          return;
+        }
+      }
+      tip.classList.add('hidden');
+    });
+
+    function getAtomColor(a) {
+      if (sim.colorMode === 'charge') {
+        if (a.q > 0.05) return new THREE.Color().lerpColors(new THREE.Color(0xf8fafc), new THREE.Color(0x3b82f6), Math.min(1, a.q / 0.8));
+        if (a.q < -0.05) return new THREE.Color().lerpColors(new THREE.Color(0xf8fafc), new THREE.Color(0xef4444), Math.min(1, -a.q / 0.8));
+        return new THREE.Color(0xe2e8f0);
+      }
+      if (sim.colorMode === 'chain') {
+        if (a.isLigand) return new THREE.Color(0x10b981);
+        return a.chain === 'A' ? new THREE.Color(0x22d3ee) : new THREE.Color(0x818cf8);
+      }
+      return new THREE.Color((ELEMENTS[a.el] || ELEMENTS.C).color);
+    }
+
+    function rebuildSceneMeshes() {
+      while (molGroup.children.length) molGroup.remove(molGroup.children[0]);
+      while (ringGroup.children.length) ringGroup.remove(ringGroup.children[0]);
+      atomMeshes = []; bondMeshes = []; mutRings = [];
+      const labelsLayer = document.getElementById('labels-layer');
+      labelsLayer.innerHTML = '';
+      labelItems = [];
+
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.85 });
+
+      for (const a of sim.atoms) {
+        const mat = new THREE.MeshStandardMaterial({
+          color: getAtomColor(a), roughness: 0.3, metalness: 0.15,
+          emissive: a.isMutated ? 0x78350f : (a.isLigand ? 0x064e3b : 0x000000),
+          emissiveIntensity: a.isMutated ? 0.45 : (a.isLigand ? 0.25 : 0),
+        });
+        const m = new THREE.Mesh(sphereGeo, mat);
+        m.scale.setScalar(sim.repMode === 'spacefill' ? a.radius * 0.8 : a.radius * 0.30);
+        m.position.set(a.x, a.y, a.z);
+        molGroup.add(m);
+        atomMeshes.push(m);
+
+        if (a.isMutated) {
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          ring.position.set(a.x, a.y, a.z);
+          ringGroup.add(ring);
+          mutRings.push({ ring, atom: a });
+        }
+
+        if (a.label) {
+          const div = document.createElement('div');
+          div.className = `atom-label ${a.isMutated ? 'mutated' : (a.isLigand ? 'ligand' : '')}`;
+          div.textContent = a.label;
+          labelsLayer.appendChild(div);
+          labelItems.push({ div, atom: a });
+        }
+      }
+
+      const bMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 });
+      const lMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.35 });
+      for (const b of sim.bonds) {
+        const isL = sim.atoms[b.i].isLigand && sim.atoms[b.j].isLigand;
+        const m = new THREE.Mesh(cylGeo, isL ? lMat : bMat);
+        molGroup.add(m);
+        bondMeshes.push(m);
+      }
+
+      document.getElementById('atom-count-badge').textContent = `${sim.atoms.length} atoms`;
+      updateSceneTransforms();
+      updateEFieldVectors();
+    }
+
+    const _vA = new THREE.Vector3(), _vB = new THREE.Vector3(), _vMid = new THREE.Vector3(), _vDir = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+
+    function updateSceneTransforms() {
+      for (let i = 0; i < sim.atoms.length; i++) {
+        const a = sim.atoms[i], m = atomMeshes[i];
+        if (!m) continue;
+        m.position.set(a.x, a.y, a.z);
+        m.material.color.copy(getAtomColor(a));
+        m.scale.setScalar(sim.repMode === 'spacefill' ? a.radius * 0.8 : a.radius * 0.30);
+      }
+      for (const item of mutRings) {
+        item.ring.position.set(item.atom.x, item.atom.y, item.atom.z);
+        item.ring.lookAt(camera.position);
+      }
+      for (let k = 0; k < sim.bonds.length; k++) {
+        const b = sim.bonds[k], m = bondMeshes[k];
+        if (!m) continue;
+        m.visible = sim.repMode === 'ballstick';
+        if (!m.visible) continue;
+        const ai = sim.atoms[b.i], aj = sim.atoms[b.j];
+        _vA.set(ai.x, ai.y, ai.z); _vB.set(aj.x, aj.y, aj.z);
+        _vMid.addVectors(_vA, _vB).multiplyScalar(0.5);
+        _vDir.subVectors(_vB, _vA);
+        m.position.copy(_vMid);
+        m.scale.set(1, _vDir.length(), 1);
+        m.quaternion.setFromUnitVectors(_up, _vDir.normalize());
+      }
+
+      while (hbondGroup.children.length) hbondGroup.remove(hbondGroup.children[0]);
+      if (sim.showHBonds) {
+        for (const inter of sim.activeInteractions) {
+          const ai = sim.atoms[inter.i], aj = sim.atoms[inter.j];
+          const geo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(ai.x, ai.y, ai.z), new THREE.Vector3(aj.x, aj.y, aj.z)
+          ]);
+          const mat = new THREE.LineDashedMaterial({ color: inter.type === 'salt' ? 0xf43f5e : 0x22d3ee, dashSize: 0.3, gapSize: 0.2 });
+          const line = new THREE.Line(geo, mat);
+          line.computeLineDistances();
+          hbondGroup.add(line);
+        }
+      }
+
+      const w = viewport.clientWidth, h = viewport.clientHeight;
+      for (const item of labelItems) {
+        if (!sim.showLabels) { item.div.style.display = 'none'; continue; }
+        _vA.set(item.atom.x, item.atom.y, item.atom.z).project(camera);
+        if (_vA.z > 1) item.div.style.display = 'none';
+        else {
+          item.div.style.display = 'block';
+          item.div.style.left = `${(_vA.x * 0.5 + 0.5) * w}px`;
+          item.div.style.top = `${(-_vA.y * 0.5 + 0.5) * h}px`;
+        }
+      }
+    }
+
+    function updateEFieldVectors() {
+      while (efieldGroup.children.length) efieldGroup.remove(efieldGroup.children[0]);
+      if (!sim.showEField) return;
+      const kappa = 0.329 * Math.sqrt(Math.max(0, sim.ionicStrength / 1000));
+      for (const gx of [-4.5, -1.5, 1.5, 4.5]) {
+        for (const gy of [-3, 0, 3]) {
+          for (const gz of [-4.5, -1.5, 1.5, 4.5]) {
+            let ex = 0, ey = 0, ez = 0;
+            for (const a of sim.atoms) {
+              if (Math.abs(a.q) < 0.05) continue;
+              const dx = gx - a.x, dy = gy - a.y, dz = gz - a.z;
+              const r = Math.hypot(dx, dy, dz);
+              if (r < 1.3) continue;
+              const mag = a.q * Math.exp(-kappa * r) * (1 + kappa * r) / (r * r * r);
+              ex += mag * dx; ey += mag * dy; ez += mag * dz;
+            }
+            const eMag = Math.hypot(ex, ey, ez);
+            if (eMag > 0.008) {
+              const len = Math.min(1.7, Math.max(0.45, eMag * 5.0));
+              const arrow = new THREE.ArrowHelper(new THREE.Vector3(ex/eMag, ey/eMag, ez/eMag), new THREE.Vector3(gx, gy, gz), len, eMag > 0.12 ? 0xf43f5e : 0x22d3ee, 0.28, 0.18);
+              efieldGroup.add(arrow);
+            }
+          }
+        }
+      }
+    }
+
+    function resizeRenderer() {
+      const w = viewport.clientWidth, h = viewport.clientHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resizeRenderer);
+
+    // =========================================================================
+    // 11. 2D CANVAS CHARTS (TELEMETRY, STRUCTURAL, SMD, STATMECH)
+    // =========================================================================
+    function prepCanvas(id) {
+      const c = document.getElementById(id);
+      if (!c || c.clientWidth === 0) return null;
+      const dpr = window.devicePixelRatio || 1;
+      const w = c.clientWidth, h = c.clientHeight;
+      if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+      const ctx = c.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+      return { ctx, w, h };
+    }
+
+    function drawLineChart(id, series) {
+      const p = prepCanvas(id); if (!p) return;
+      const { ctx, w, h } = p;
+      ctx.strokeStyle = 'rgba(51,65,85,0.35)'; ctx.lineWidth = 1;
+      for (let g = 1; g < 4; g++) { ctx.beginPath(); ctx.moveTo(0, h*g/4); ctx.lineTo(w, h*g/4); ctx.stroke(); }
+      const len = sim.telemetry.length;
+      if (len < 2) { ctx.restore(); return; }
+      let minV = Infinity, maxV = -Infinity;
+      for (const s of series) for (let i = 0; i < len; i++) {
+        const v = sim.telemetry[i][s.key];
+        if (v < minV) minV = v; if (v > maxV) maxV = v;
+      }
+      if (Math.abs(maxV - minV) < 1e-4) { maxV += 1; minV -= 1; }
+      const pad = (maxV - minV) * 0.12; minV -= pad; maxV += pad;
+      for (const s of series) {
+        ctx.strokeStyle = s.color; ctx.lineWidth = 1.6; ctx.beginPath();
+        for (let i = 0; i < len; i++) {
+          const x = 6 + (i / (len - 1)) * (w - 12);
+          const y = 8 + (h - 16) * (1 - (sim.telemetry[i][s.key] - minV) / (maxV - minV));
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#64748b'; ctx.font = '9.5px JetBrains Mono';
+      ctx.fillText(maxV.toFixed(1), 4, 11); ctx.fillText(minV.toFixed(1), 4, h - 3);
+      ctx.restore();
+    }
+
+    function drawRamachandran() {
+      const p = prepCanvas('chart-rama'); if (!p) return;
+      const { ctx, w, h } = p;
+      // Axes
+      ctx.strokeStyle = 'rgba(71,85,105,0.5)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(w/2, 0); ctx.lineTo(w/2, h); ctx.moveTo(0, h/2); ctx.lineTo(w, h/2); ctx.stroke();
+      // Shaded allowed regions: Beta-sheet (top-left) & Alpha-helix (mid-left)
+      const mapX = phi => ((phi + 180) / 360) * w;
+      const mapY = psi => ((180 - psi) / 360) * h;
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.14)';
+      ctx.fillRect(mapX(-160), mapY(170), mapX(-70) - mapX(-160), mapY(90) - mapY(170)); // Beta
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+      ctx.fillRect(mapX(-100), mapY(-10), mapX(-35) - mapX(-100), mapY(-75) - mapY(-10)); // Alpha
+      ctx.fillStyle = '#64748b'; ctx.font = '9px JetBrains Mono';
+      ctx.fillText('β-sheet', mapX(-155), mapY(155));
+      ctx.fillText('α-helix', mapX(-95), mapY(-20));
+
+      const pts = computeRamachandran();
+      ctx.fillStyle = '#f59e0b';
+      for (const pt of pts) {
+        ctx.beginPath(); ctx.arc(mapX(pt.phi), mapY(pt.psi), 3, 0, Math.PI * 2); ctx.fill();
+      }
+      if (!pts.length) {
+        ctx.fillStyle = '#64748b'; ctx.fillText('Load Alpha-Helix or PDB for φ/ψ backbone', 12, h - 10);
+      }
+      ctx.restore();
+    }
+
+    function drawContactMap() {
+      const p = prepCanvas('chart-contact'); if (!p) return;
+      const { ctx, w, h } = p;
+      // Group atoms by resIdx
+      const resMap = new Map();
+      for (const a of sim.atoms) {
+        if (!resMap.has(a.resIdx)) resMap.set(a.resIdx, a);
+      }
+      const res = Array.from(resMap.values());
+      const n = res.length;
+      if (n < 2) { ctx.restore(); return; }
+      const size = Math.min(w, h) - 10;
+      const ox = (w - size) / 2, oy = (h - size) / 2;
+      const cell = size / n;
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          const d = Math.hypot(res[i].x - res[j].x, res[i].y - res[j].y, res[i].z - res[j].z);
+          if (d <= 8.0) {
+            const alpha = Math.max(0.15, 1 - d / 8.0);
+            ctx.fillStyle = `rgba(34, 211, 238, ${alpha.toFixed(2)})`;
+            ctx.fillRect(ox + i * cell, oy + j * cell, Math.max(1.5, cell - 0.5), Math.max(1.5, cell - 0.5));
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawRMSF() {
+      const p = prepCanvas('chart-rmsf'); if (!p) return;
+      const { ctx, w, h } = p;
+      const resVals = new Map();
+      for (const a of sim.atoms) {
+        const rmsf = a.rmsfCount > 0 ? Math.sqrt(a.sumSqDisp / a.rmsfCount) : 0;
+        if (!resVals.has(a.resIdx)) resVals.set(a.resIdx, { sum: 0, cnt: 0 });
+        const o = resVals.get(a.resIdx); o.sum += rmsf; o.cnt++;
+      }
+      const arr = Array.from(resVals.values()).map(o => o.sum / o.cnt);
+      const maxV = Math.max(0.5, ...arr);
+      const barW = Math.max(2, (w - 12) / Math.max(1, arr.length) - 1);
+      ctx.fillStyle = '#f59e0b';
+      arr.forEach((v, idx) => {
+        const bh = (v / maxV) * (h - 16);
+        ctx.fillRect(6 + idx * (barW + 1), h - 6 - bh, barW, bh);
+      });
+      ctx.fillStyle = '#64748b'; ctx.font = '9px JetBrains Mono';
+      ctx.fillText(`max ${maxV.toFixed(2)} Å`, 6, 11);
+      ctx.restore();
+    }
+
+    function drawSMDCharts() {
+      if (!sim.smdData) return;
+      const { extensions, avgForcePn, pmf } = sim.smdData;
+      // Force chart
+      const p1 = prepCanvas('chart-smd-force');
+      if (p1) {
+        const { ctx, w, h } = p1;
+        const maxF = Math.max(50, ...avgForcePn);
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.8; ctx.beginPath();
+        for (let i = 0; i < avgForcePn.length; i++) {
+          const x = 6 + (i / (avgForcePn.length - 1)) * (w - 12);
+          const y = h - 8 - (avgForcePn[i] / maxF) * (h - 18);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      // PMF chart
+      const p2 = prepCanvas('chart-smd-pmf');
+      if (p2) {
+        const { ctx, w, h } = p2;
+        const maxG = Math.max(1, ...pmf);
+        ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.8; ctx.beginPath();
+        for (let i = 0; i < pmf.length; i++) {
+          const x = 6 + (i / (pmf.length - 1)) * (w - 12);
+          const y = h - 8 - (pmf[i] / maxG) * (h - 18);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawStatMechCharts() {
+      // 1. Maxwell-Boltzmann Speed Distribution
+      const p1 = prepCanvas('chart-mb');
+      if (p1 && sim.atoms.length > 0) {
+        const { ctx, w, h } = p1;
+        const speeds = sim.atoms.map(a => Math.hypot(a.vx, a.vy, a.vz) * 1000); // A/ps
+        const maxV = 22; // A/ps
+        const bins = 22;
+        const hist = new Array(bins).fill(0);
+        for (const v of speeds) {
+          const b = Math.min(bins - 1, Math.floor((v / maxV) * bins));
+          hist[b]++;
+        }
+        const bw = maxV / bins;
+        const normHist = hist.map(c => c / (speeds.length * bw));
+        const avgM = sim.atoms.reduce((s, a) => s + a.mass, 0) / sim.atoms.length;
+        const aParam = (avgM / (2 * K_B * sim.targetTemp * ACCEL_CONV * 1e6));
+        const mbCurve = [];
+        let maxY = Math.max(0.05, ...normHist);
+        for (let i = 0; i <= 50; i++) {
+          const v = (i / 50) * maxV;
+          const pv = 4 * Math.PI * Math.pow(aParam / Math.PI, 1.5) * v * v * Math.exp(-aParam * v * v);
+          mbCurve.push({ v, pv });
+          if (pv > maxY) maxY = pv;
+        }
+        // Bars
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.35)';
+        const barW = (w - 16) / bins;
+        for (let i = 0; i < bins; i++) {
+          const bh = (normHist[i] / maxY) * (h - 18);
+          ctx.fillRect(8 + i * barW, h - 8 - bh, barW - 1, bh);
+        }
+        // Analytical Curve
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.beginPath();
+        mbCurve.forEach((pt, i) => {
+          const x = 8 + (pt.v / maxV) * (w - 16);
+          const y = h - 8 - (pt.pv / maxY) * (h - 18);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 2. Radial Distribution Function g(r)
+      const p2 = prepCanvas('chart-gr');
+      if (p2 && sim.atoms.length > 1) {
+        const { ctx, w, h } = p2;
+        const rMax = 10.0, bins = 40, dr = rMax / bins;
+        const counts = new Array(bins).fill(0);
+        const n = sim.atoms.length;
+        for (let i = 0; i < n; i++) {
+          for (let j = i + 1; j < n; j++) {
+            const r = Math.hypot(sim.atoms[i].x - sim.atoms[j].x, sim.atoms[i].y - sim.atoms[j].y, sim.atoms[i].z - sim.atoms[j].z);
+            if (r < rMax) counts[Math.floor(r / dr)] += 2;
+          }
+        }
+        const gr = counts.map((c, idx) => {
+          const r = (idx + 0.5) * dr;
+          return c / (4 * Math.PI * r * r * dr * n * 0.05);
+        });
+        const maxG = Math.max(1, ...gr);
+        ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.8; ctx.beginPath();
+        gr.forEach((v, idx) => {
+          const x = 8 + (idx / (bins - 1)) * (w - 16);
+          const y = h - 8 - (v / maxG) * (h - 18);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // 12. EXPORTS (CSV, .XYZ TRAJECTORY, LATEX RESEARCH REPORT)
+    // =========================================================================
+    function downloadFile(name, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCSV() {
+      if (!sim.telemetry.length) { showToast('No telemetry yet.', 'warn'); return; }
+      const hdr = 'time_ps,KE_kcal_mol,PE_kcal_mol,Total_E_kcal_mol,Temp_K,RMSD_A,Q_native,dG_bind_kcal_mol\n';
+      const rows = sim.telemetry.map(t => `${t.timePs.toFixed(4)},${t.ke.toFixed(4)},${t.pe.toFixed(4)},${t.etot.toFixed(4)},${t.temp.toFixed(2)},${t.rmsd.toFixed(4)},${t.q.toFixed(4)},${t.dgBind.toFixed(4)}`).join('\n');
+      downloadFile(`biodyna3d_v2_${sim.preset}_${sim.mutation}.csv`, hdr + rows, 'text/csv');
+      showToast('Exported CSV telemetry.', 'success');
+    }
+
+    function exportXYZ() {
+      if (!sim.xyzFrames.length) { showToast('No trajectory frames captured yet.', 'warn'); return; }
+      const text = sim.xyzFrames.join('');
+      downloadFile(`biodyna3d_v2_${sim.preset}_${sim.mutation}.xyz`, text, 'chemical/x-xyz');
+      showToast(`Exported ${sim.xyzFrames.length}-frame .XYZ trajectory (VMD/PyMOL ready).`, 'success');
+    }
+
+    function exportLaTeX() {
+      const mutRows = sim.mutTable.length
+        ? sim.mutTable.map(m => `${m.variant} & ${m.dg.toFixed(2)} & ${m.ddg >= 0 ? '+' : ''}${m.ddg.toFixed(2)} \\\\`).join('\n')
+        : `${sim.mutation} & ${sim.mmgbsa.total.toFixed(2)} & ${sim.mmgbsa.ddg.toFixed(2)} \\\\`;
+      const verRows = sim.verifyResults
+        ? sim.verifyResults.map(r => `${r.name} & ${r.detail.replace(/</g, '$<$')} & ${r.pass ? 'PASS' : 'FAIL'} \\\\`).join('\n')
+        : 'Not run & -- & -- \\\\';
+      const benchRows = sim.benchResults
+        ? sim.benchResults.map(r => `${r.integ} & ${r.dt.toFixed(2)} & ${r.maxDrift.toFixed(4)}\\% & ${r.ms.toFixed(1)} \\\\`).join('\n')
+        : 'Not run & -- & -- & -- \\\\';
+      const smdLine = sim.smdData
+        ? `Jarzynski PMF Barrier: ${sim.smdData.maxBarrier.toFixed(2)} kcal/mol ($F_{\\max} = ${sim.smdData.fMaxPn.toFixed(1)}$ pN, $N = ${sim.smdData.nTrials}$ trials).`
+        : 'SMD protocol not executed in this session.';
+
+      const tex = `\\documentclass[11pt]{article}
+\\usepackage{booktabs,amsmath}
+\\title{BioDyna-3D v2: Computational Biophysics \\& Molecular Dynamics Report}
+\\author{BioDyna-3D Research Workbench}
+\\date{\\today}
+\\begin{document}
+\\maketitle
+
+\\section{Force Field Formulation}
+Non-bonded interactions combine soft-core Lennard-Jones 12-6 potentials with Debye-H\\"uckel screened Coulombic electrostatics ($T = ${sim.targetTemp}$ K, pH $= ${sim.pH.toFixed(1)}$, $[\\text{NaCl}] = ${sim.ionicStrength}$ mM):
+\\begin{equation}
+U_{\\text{elec}}(r_{ij}) = \\frac{k_e q_i q_j}{\\varepsilon_r r_{ij}} e^{-\\kappa r_{ij}}, \\quad \\Delta G_{\\text{PMF}}(r) = -k_B T \\ln \\left\\langle e^{-W(r)/k_B T} \\right\\rangle
+\\end{equation}
+
+\\section{In-Silico Mutagenesis \\& MM/GBSA Binding Free Energy}
+\\begin{table}[h]\\centering
+\\begin{tabular}{lcc}\\toprule
+Variant & $\\Delta G_{\\text{bind}}$ (kcal/mol) & $\\Delta\\Delta G$ (kcal/mol) \\\\\\midrule
+${mutRows}
+\\bottomrule\\end{tabular}\\end{table}
+
+\\section{Steered MD \\& Jarzynski PMF}
+${smdLine}
+
+\\section{Automated Physics Verification Suite}
+\\begin{table}[h]\\centering
+\\begin{tabular}{lll}\\toprule
+Test & Residual & Status \\\\\\midrule
+${verRows}
+\\bottomrule\\end{tabular}\\end{table}
+
+\\section{Integrator $\\Delta t$ Convergence Benchmark (NVE)}
+\\begin{table}[h]\\centering
+\\begin{tabular}{lccc}\\toprule
+Integrator & $\\Delta t$ (fs) & Max $|\\Delta E/E_0|$ & Wall Time (ms) \\\\\\midrule
+${benchRows}
+\\bottomrule\\end{tabular}\\end{table}
+\\end{document}
+`;
+      downloadFile(`biodyna3d_v2_report.tex`, tex, 'application/x-tex');
+      showToast('Exported publication LaTeX report (.tex).', 'success');
+    }
+
+    // =========================================================================
+    // 13. UI EVENT BINDINGS & TABS
+    // =========================================================================
+    let activeTab = 'telemetry';
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== `tab-${activeTab}`));
+        if (activeTab === 'freeenergy' && sim.smdData) drawSMDCharts();
+      });
+    });
+
+    function resetSimCounters() {
+      sim.step = 0; sim.timePs = 0; sim.e0 = null;
+      sim.telemetry = []; sim.xyzFrames = [];
+      sim.hbondOccSamples = 0; sim.hbondOccHits = 0;
+      const res = computeForces(sim.atoms, sim.bonds, sim.hbondPairs, sim, { recordInteractions: true });
+      if (sim.preset === 'docking' && sim.mutation === 'WT' && sim.wtDgBind === null) {
+        sim.wtDgBind = res.mmgbsa.total;
+      }
+    }
+
+    function loadPreset(name) {
+      sim.preset = name;
+      document.getElementById('mode-docking-actions').classList.toggle('hidden', name !== 'docking');
+      document.getElementById('mode-helix-actions').classList.toggle('hidden', name !== 'helix');
+      document.getElementById('mode-pdb-actions').classList.toggle('hidden', name !== 'pdb');
+
+      if (name === 'docking') {
+        buildDockingPreset(sim.mutation);
+        document.getElementById('hud-preset').textContent = `HIV-1 Protease 1HSG (${sim.mutation})`;
+        orbit.radius = 21; orbit.target.set(0, 0, 0); orbit.update();
+      } else if (name === 'helix') {
+        buildHelixPreset();
+        document.getElementById('hud-preset').textContent = '20-Res Alpha-Helix Backbone';
+        orbit.radius = 34; orbit.target.set(0, 0, 0); orbit.update();
+      } else {
+        document.getElementById('hud-preset').textContent = 'Custom PDB Loader';
+        fetchRCSB(document.getElementById('rcsb-id').value || '1L2Y');
+        return;
+      }
+      resetSimCounters();
+      rebuildSceneMeshes();
+    }
+
+    function updateMutTableUI() {
+      const tbody = document.getElementById('mut-table-body');
+      tbody.innerHTML = sim.mutTable.map(m => `
+        <tr class="border-b border-slate-800/70">
+          <td class="py-1 font-semibold text-amber-300">${m.variant}</td>
+          <td class="py-1 text-slate-200">${m.dg.toFixed(2)}</td>
+          <td class="py-1 ${m.ddg > 0 ? 'text-rose-400' : 'text-emerald-400'}">${m.ddg >= 0 ? '+' : ''}${m.ddg.toFixed(2)}</td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('preset-select').addEventListener('change', e => loadPreset(e.target.value));
+    document.getElementById('mutation-select').addEventListener('change', e => {
+      sim.mutation = e.target.value;
+      document.getElementById('mmgbsa-mut-badge').textContent = sim.mutation;
+      loadPreset('docking');
+      showToast(`Applied mutation: ${sim.mutation}`, 'info');
+    });
+    document.getElementById('btn-record-mut').addEventListener('click', () => {
+      const entry = { variant: sim.mutation, dg: sim.mmgbsa.total, ddg: sim.mmgbsa.ddg };
+      const idx = sim.mutTable.findIndex(m => m.variant === sim.mutation);
+      if (idx >= 0) sim.mutTable[idx] = entry; else sim.mutTable.push(entry);
+      updateMutTableUI();
+      showToast(`Recorded ${sim.mutation} (ΔΔG = ${entry.ddg.toFixed(2)} kcal/mol)`, 'success');
+    });
+
+    document.getElementById('btn-play').addEventListener('click', () => {
+      sim.running = !sim.running;
+      document.getElementById('play-icon').textContent = sim.running ? '❚❚' : '▶';
+      document.getElementById('play-text').textContent = sim.running ? 'Pause' : 'Play';
+    });
+    document.getElementById('btn-step').addEventListener('click', () => {
+      sim.running = false;
+      document.getElementById('play-icon').textContent = '▶';
+      document.getElementById('play-text').textContent = 'Play';
+      advancePhysicsStep();
+      updateSceneTransforms();
+    });
+    document.getElementById('btn-minimize').addEventListener('click', () => {
+      for (let s = 0; s < 50; s++) {
+        computeForces(sim.atoms, sim.bonds, sim.hbondPairs, sim, { recordInteractions: s === 49 });
+        for (const a of sim.atoms) {
+          const fm = Math.hypot(a.fx, a.fy, a.fz);
+          const sc = fm > 40 ? (0.0025 * 40 / fm) : 0.0025;
+          a.x += a.fx * sc; a.y += a.fy * sc; a.z += a.fz * sc;
+          a.vx = 0; a.vy = 0; a.vz = 0;
+        }
+      }
+      sim.e0 = null;
+      showToast('Energy minimization complete (50 steps).', 'success');
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => loadPreset(sim.preset));
+
+    document.getElementById('btn-undock').addEventListener('click', () => {
+      for (const a of sim.atoms) if (a.isLigand) { a.y += 6.2; a.z += 3.2; a.vx = 0; a.vy = -0.015; a.vz = -0.008; }
+      sim.e0 = null;
+      showToast('Ligand undocked. Observing electrostatic steering...', 'info');
+    });
+    document.getElementById('btn-unfold').addEventListener('click', () => {
+      for (let i = 0; i < sim.atoms.length; i++) {
+        const a = sim.atoms[i], r = Math.floor(i / 4), sub = i % 4;
+        a.x = (r - 10) * 1.5 + sub * 0.35;
+        a.y = (sub === 3 ? 0.9 : (sub === 0 ? -0.6 : 0)) + Math.sin(r) * 0.4;
+        a.z = Math.cos(r) * 0.4;
+        a.vx = 0; a.vy = 0; a.vz = 0;
+      }
+      sim.e0 = null;
+      showToast('Polypeptide extended.', 'info');
+    });
+
+    document.getElementById('btn-fetch-pdb').addEventListener('click', () => fetchRCSB(document.getElementById('rcsb-id').value));
+    document.querySelectorAll('.quick-pdb').forEach(b => b.addEventListener('click', () => {
+      document.getElementById('rcsb-id').value = b.dataset.id; fetchRCSB(b.dataset.id);
+    }));
+    document.getElementById('pdb-file-input').addEventListener('change', e => {
+      const f = e.target.files[0]; if (!f) return;
+      const reader = new FileReader();
+      reader.onload = ev => { if (parsePDBText(ev.target.result, f.name)) { resetSimCounters(); rebuildSceneMeshes(); document.getElementById('hud-preset').textContent = f.name; } };
+      reader.readAsText(f);
+    });
+
+    document.getElementById('integrator-select').addEventListener('change', e => { sim.integrator = e.target.value; sim.e0 = null; });
+    document.getElementById('ensemble-select').addEventListener('change', e => { sim.ensemble = e.target.value; sim.e0 = null; });
+    document.getElementById('slider-temp').addEventListener('input', e => { sim.targetTemp = +e.target.value; document.getElementById('val-temp').textContent = `${sim.targetTemp} K`; });
+    document.getElementById('slider-ph').addEventListener('input', e => { sim.pH = +e.target.value; document.getElementById('val-ph').textContent = sim.pH.toFixed(1); updateProtonationStates(); if (sim.showEField) updateEFieldVectors(); });
+    document.getElementById('slider-ionic').addEventListener('input', e => {
+      sim.ionicStrength = +e.target.value;
+      document.getElementById('val-ionic').textContent = `${sim.ionicStrength} mM`;
+      const k = 0.329 * Math.sqrt(sim.ionicStrength / 1000);
+      document.getElementById('val-kappa').textContent = k.toFixed(3);
+      document.getElementById('val-debye').textContent = k > 0.001 ? (1/k).toFixed(1) : '∞';
+      if (sim.showEField) updateEFieldVectors();
+    });
+    document.getElementById('slider-dt').addEventListener('input', e => { sim.dt = +e.target.value; document.getElementById('val-dt').textContent = `${sim.dt.toFixed(1)} fs`; });
+
+    document.getElementById('color-mode').addEventListener('change', e => { sim.colorMode = e.target.value; updateSceneTransforms(); });
+    document.getElementById('rep-mode').addEventListener('change', e => { sim.repMode = e.target.value; updateSceneTransforms(); });
+    document.getElementById('toggle-hbonds').addEventListener('change', e => { sim.showHBonds = e.target.checked; updateSceneTransforms(); });
+    document.getElementById('toggle-efield').addEventListener('change', e => { sim.showEField = e.target.checked; updateEFieldVectors(); });
+    document.getElementById('toggle-labels').addEventListener('change', e => { sim.showLabels = e.target.checked; updateSceneTransforms(); });
+
+    document.getElementById('btn-run-smd').addEventListener('click', runSMDProtocol);
+    document.getElementById('btn-run-verify').addEventListener('click', runVerificationSuite);
+    document.getElementById('btn-run-bench').addEventListener('click', runBenchmark);
+    document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+    document.getElementById('btn-export-xyz').addEventListener('click', exportXYZ);
+    document.getElementById('btn-export-tex').addEventListener('click', exportLaTeX);
+
+    // =========================================================================
+    // 14. MAIN SIMULATION & RENDER LOOP
+    // =========================================================================
+    function advancePhysicsStep() {
+      const res = sim.integrator === 'verlet'
+        ? stepVelocityVerlet(sim.atoms, sim.bonds, sim.hbondPairs, sim, { recordInteractions: true })
+        : stepRK4(sim.atoms, sim.bonds, sim.hbondPairs, sim, { recordInteractions: true });
+
+      sim.step++;
+      sim.timePs += sim.dt / 1000;
+      const { ke, temp } = computeKineticAndTemp(sim.atoms);
+      const etot = res.pe + ke;
+      if (sim.e0 === null) sim.e0 = etot;
+      const drift = Math.abs((etot - sim.e0) / (Math.abs(sim.e0) + 1e-6)) * 100;
+      const rmsd = computeRMSD();
+      const q = computeQFraction();
+
+      sim.mmgbsa = { ...res.mmgbsa, ddg: sim.wtDgBind !== null ? (res.mmgbsa.total - sim.wtDgBind) : 0 };
+
+      sim.telemetry.push({ timePs: sim.timePs, ke, pe: res.pe, etot, temp, rmsd, q, dgBind: sim.mmgbsa.total });
+      if (sim.telemetry.length > sim.maxHistory) sim.telemetry.shift();
+
+      // Capture .XYZ frame every 10 steps
+      if (sim.step % 10 === 0) {
+        let frame = `${sim.atoms.length}\nStep ${sim.step} Time ${sim.timePs.toFixed(3)} ps\n`;
+        for (const a of sim.atoms) frame += `${a.el} ${a.x.toFixed(3)} ${a.y.toFixed(3)} ${a.z.toFixed(3)}\n`;
+        sim.xyzFrames.push(frame);
+        if (sim.xyzFrames.length > sim.maxXyzFrames) sim.xyzFrames.shift();
+      }
+
+      // Update HUD & Readouts
+      document.getElementById('hud-step').textContent = sim.step;
+      document.getElementById('hud-time').textContent = `${sim.timePs.toFixed(2)} ps`;
+      document.getElementById('hud-temp').textContent = `${temp.toFixed(0)} K`;
+      document.getElementById('hud-q').textContent = q.toFixed(2);
+
+      document.getElementById('stat-etot').textContent = `${etot.toFixed(2)} kcal/mol`;
+      document.getElementById('stat-drift').textContent = `${drift.toFixed(2)}%`;
+      document.getElementById('stat-rmsd').textContent = `${rmsd.toFixed(2)} Å`;
+      document.getElementById('stat-dgbind').textContent = `${sim.mmgbsa.total.toFixed(2)} kcal/mol`;
+
+      const occ = sim.hbondOccSamples > 0 ? Math.round((sim.hbondOccHits / sim.hbondOccSamples) * 100) : 0;
+      document.getElementById('struct-hbonds').textContent = `${sim.activeInteractions.length} (${occ}%)`;
+      document.getElementById('struct-q').textContent = q.toFixed(3);
+
+      document.getElementById('mm-vdw').textContent = sim.mmgbsa.vdw.toFixed(2);
+      document.getElementById('mm-elec').textContent = sim.mmgbsa.elec.toFixed(2);
+      document.getElementById('mm-polar').textContent = sim.mmgbsa.polar.toFixed(2);
+      document.getElementById('mm-nonpol').textContent = sim.mmgbsa.nonpol.toFixed(2);
+      document.getElementById('mm-total').textContent = sim.mmgbsa.total.toFixed(2);
+      document.getElementById('mm-ddg').textContent = `${sim.mmgbsa.ddg >= 0 ? '+' : ''}${sim.mmgbsa.ddg.toFixed(2)}`;
+    }
+
+    let lastFpsTime = performance.now(), frames = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      frames++;
+      if (now - lastFpsTime >= 500) {
+        document.getElementById('hud-fps').textContent = `${Math.round((frames * 1000) / (now - lastFpsTime))} FPS`;
+        frames = 0; lastFpsTime = now;
+      }
+
+      if (sim.running) {
+        advancePhysicsStep();
+        advancePhysicsStep();
+      }
+
+      updateSceneTransforms();
+      renderer.render(scene, camera);
+
+      // Draw charts only for the active tab to maintain 60 FPS
+      if (activeTab === 'telemetry') {
+        drawLineChart('chart-energy', [
+          { key: 'ke', color: '#22d3ee' },
+          { key: 'pe', color: '#818cf8' },
+          { key: 'etot', color: '#10b981' },
+        ]);
+        drawLineChart('chart-rmsd', [
+          { key: 'rmsd', color: '#f59e0b' },
+          { key: 'q', color: '#10b981' },
+        ]);
+      } else if (activeTab === 'structural' && frames % 4 === 0) {
+        drawRamachandran();
+        drawContactMap();
+        drawRMSF();
+      } else if (activeTab === 'statmech' && frames % 4 === 0) {
+        drawStatMechCharts();
+      }
+    }
+
+    window.onload = () => {
+      resizeRenderer();
+      loadPreset('docking');
+      requestAnimationFrame(animate);
+    };
+  })();
+  </script>
+</body>
+</html>
